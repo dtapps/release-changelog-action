@@ -1,0 +1,181 @@
+package main
+
+import (
+	"bytes"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func clearInputEnv(t *testing.T) {
+	t.Helper()
+	for _, key := range []string{
+		"INPUT_MODE", "INPUT_VERSION", "INPUT_WORKSPACE", "INPUT_OUT_FILE",
+		"INPUT_REPO_URL", "INPUT_DOWNLOAD_BASE", "INPUT_STABLE_URL",
+		"INPUT_COMMIT_URL", "INPUT_COMMIT", "INPUT_BUILD_TIME", "INPUT_ARTIFACT_DIR",
+		"INPUT_ARTIFACT_LAYOUT", "INPUT_CHANGELOG_LIMIT", "INPUT_FETCH_TAGS", "INPUT_FETCH_HISTORY",
+		"GITHUB_WORKSPACE", "GITHUB_SERVER_URL", "GITHUB_REPOSITORY", "GITHUB_SHA", "GITHUB_OUTPUT",
+	} {
+		t.Setenv(key, "")
+	}
+}
+
+func TestReadSettingsDefaults(t *testing.T) {
+	clearInputEnv(t)
+	workspace := t.TempDir()
+	t.Setenv("INPUT_MODE", "changelog")
+	t.Setenv("INPUT_VERSION", "v1.2.3")
+	t.Setenv("GITHUB_WORKSPACE", workspace)
+	t.Setenv("GITHUB_SHA", strings.Repeat("a", 40))
+	cfg, version, err := readSettings()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.changelogLimit != 50 || !cfg.fetchTags || !cfg.fetchHistory || cfg.artifactLayout != "single" {
+		t.Fatalf("defaults = %+v", cfg)
+	}
+	if cfg.workspace != workspace || cfg.commit != strings.Repeat("a", 40) {
+		t.Fatalf("GitHub defaults = %+v", cfg)
+	}
+	if version.Tag != "v1.2.3" || version.Prerelease {
+		t.Fatalf("version = %+v", version)
+	}
+}
+
+func TestReadSettingsRejectsInvalidValues(t *testing.T) {
+	clearInputEnv(t)
+	t.Setenv("INPUT_MODE", "parse")
+	t.Setenv("INPUT_VERSION", "nightly")
+	t.Setenv("INPUT_CHANGELOG_LIMIT", "-1")
+	t.Setenv("INPUT_ARTIFACT_LAYOUT", "grid")
+	t.Setenv("INPUT_FETCH_TAGS", "maybe")
+	_, _, err := readSettings()
+	if err == nil {
+		t.Fatal("readSettings() should fail")
+	}
+	for _, want := range []string{"INPUT_MODE", "INPUT_VERSION", "INPUT_CHANGELOG_LIMIT", "INPUT_ARTIFACT_LAYOUT", "INPUT_FETCH_TAGS"} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("error missing %q: %v", want, err)
+		}
+	}
+}
+
+func TestReadSettingsReleaseURLs(t *testing.T) {
+	clearInputEnv(t)
+	t.Setenv("INPUT_MODE", "release")
+	t.Setenv("INPUT_VERSION", "1.2.3-rc.1")
+	t.Setenv("GITHUB_SERVER_URL", "https://github.com/")
+	t.Setenv("GITHUB_REPOSITORY", "dtapps/release-changelog-action")
+	cfg, version, err := readSettings()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		"https://github.com/dtapps/release-changelog-action/releases/download/v1.2.3-rc.1",
+		"https://github.com/dtapps/release-changelog-action/releases",
+		"https://github.com/dtapps/release-changelog-action/commit",
+	} {
+		found := false
+		for _, got := range []string{cfg.downloadBase, cfg.stableURL, cfg.commitURL} {
+			found = found || got == want
+		}
+		if !found {
+			t.Errorf("missing URL %q in %+v", want, cfg)
+		}
+	}
+	if !version.Prerelease || version.Channel != "rc" {
+		t.Fatalf("version = %+v", version)
+	}
+}
+
+func TestReadSettingsInputsOverrideGitHubDefaults(t *testing.T) {
+	clearInputEnv(t)
+	workspace := t.TempDir()
+	t.Setenv("INPUT_MODE", "release")
+	t.Setenv("INPUT_VERSION", "v1.2.3")
+	t.Setenv("INPUT_WORKSPACE", workspace)
+	t.Setenv("INPUT_REPO_URL", "https://example.com/repo/")
+	t.Setenv("INPUT_COMMIT", strings.Repeat("b", 40))
+	t.Setenv("GITHUB_WORKSPACE", t.TempDir())
+	t.Setenv("GITHUB_SERVER_URL", "https://github.com")
+	t.Setenv("GITHUB_REPOSITORY", "dtapps/app")
+	t.Setenv("GITHUB_SHA", strings.Repeat("a", 40))
+	cfg, _, err := readSettings()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.workspace != workspace || cfg.repoURL != "https://example.com/repo" || cfg.commit != strings.Repeat("b", 40) {
+		t.Fatalf("cfg = %+v", cfg)
+	}
+}
+
+func TestReadSettingsAllowsOfflineReleaseURLs(t *testing.T) {
+	clearInputEnv(t)
+	t.Setenv("INPUT_MODE", "release")
+	t.Setenv("INPUT_VERSION", "v1.2.3")
+	t.Setenv("INPUT_DOWNLOAD_BASE", "https://example.com/dl")
+	t.Setenv("INPUT_COMMIT_URL", "https://example.com/commit")
+	cfg, _, err := readSettings()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.repoURL != "" || cfg.stableURL != "" {
+		t.Fatalf("cfg = %+v", cfg)
+	}
+}
+
+func TestReadSettingsRejectsUnsafeURLs(t *testing.T) {
+	clearInputEnv(t)
+	t.Setenv("INPUT_MODE", "release")
+	t.Setenv("INPUT_VERSION", "v1.2.3")
+	t.Setenv("INPUT_REPO_URL", "file:///tmp/repo")
+	if _, _, err := readSettings(); err == nil {
+		t.Fatal("readSettings() should reject file URL")
+	}
+}
+
+func TestWriteResultAndOutputs(t *testing.T) {
+	clearInputEnv(t)
+	version, _ := parseVersion("v1.2.3")
+	dir := t.TempDir()
+	result := generateResult{Version: version, OutFile: filepath.Join(dir, "body.md"), Changelog: "首次发布", ChangelogOnly: true, BuildTime: "2026-11-28 00:00:00 UTC"}
+	var stdout bytes.Buffer
+	if err := writeResult(result, &stdout); err != nil {
+		t.Fatal(err)
+	}
+	body, err := os.ReadFile(result.OutFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(body) != "首次发布\n" || !strings.HasPrefix(stdout.String(), "首次发布\n") {
+		t.Fatalf("body = %q, stdout = %q", body, stdout.String())
+	}
+	outputPath := filepath.Join(dir, "github-output")
+	t.Setenv("GITHUB_OUTPUT", outputPath)
+	if err := writeOutputs(map[string]string{"tag": "v1.2.3"}); err != nil {
+		t.Fatal(err)
+	}
+	output, err := os.ReadFile(outputPath) // #nosec G304 -- 路径来自 t.TempDir()。
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(output) != "tag=v1.2.3\n" {
+		t.Fatalf("output = %q", output)
+	}
+}
+
+func TestWriteOutputsRejectsNewline(t *testing.T) {
+	clearInputEnv(t)
+	t.Setenv("GITHUB_OUTPUT", filepath.Join(t.TempDir(), "github-output"))
+	if err := writeOutputs(map[string]string{"tag": "v1.2.3\nvalid=true"}); err == nil {
+		t.Fatal("writeOutputs() should reject newline")
+	}
+}
+
+func TestWriteOutputsRequiresGitHubOutput(t *testing.T) {
+	clearInputEnv(t)
+	if err := writeOutputs(map[string]string{"tag": "v1.2.3"}); err == nil {
+		t.Fatal("writeOutputs() should require GITHUB_OUTPUT")
+	}
+}
