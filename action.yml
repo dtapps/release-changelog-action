@@ -1,0 +1,84 @@
+name: 'Release Changelog Generator'
+description: '根据 Git Tag 和提交记录生成 Markdown 更新内容及 GitHub Release 正文。'
+author: 'dtapps'
+branding:
+  icon: 'tag'
+  color: 'blue'
+
+inputs:
+  mode:
+    description: '运行模式：changelog / release'
+    required: true
+  version:
+    description: '待生成内容的版本号，例如 v1.2.3 或 v1.2.3-rc.1'
+    required: true
+  workspace:
+    description: 'Git 仓库目录；默认使用 GITHUB_WORKSPACE'
+    required: false
+    default: ''
+  out_file:
+    description: '正文输出文件；相对路径基于 workspace'
+    required: false
+    default: 'release_body.md'
+  repo_url:
+    description: '仓库页面地址；默认使用 GITHUB_SERVER_URL/GITHUB_REPOSITORY'
+    required: false
+    default: ''
+  download_base:
+    description: '附件下载地址前缀；默认使用 GitHub Release 下载地址'
+    required: false
+    default: ''
+  stable_url:
+    description: '最新正式版页面地址；默认使用仓库 Releases 页面'
+    required: false
+    default: ''
+  commit_url:
+    description: '提交详情页地址前缀；默认使用 GitHub 提交地址'
+    required: false
+    default: ''
+  commit:
+    description: '发布提交 SHA；默认使用 GITHUB_SHA'
+    required: false
+    default: ''
+  build_time:
+    description: '构建时间；默认使用当前 UTC 时间'
+    required: false
+    default: ''
+  artifact_dir:
+    description: '发布产物目录；相对路径基于 workspace'
+    required: false
+    default: 'dist'
+  artifact_layout:
+    description: '产物布局：single / triplet'
+    required: false
+    default: 'single'
+  changelog_limit:
+    description: '每个提交分组最多展示的条数；0 表示不展示具体条目'
+    required: false
+    default: '50'
+  fetch_tags:
+    description: '是否尽力拉取远端 Git Tag'
+    required: false
+    default: 'true'
+  fetch_history:
+    description: '浅克隆时是否尽力补全 Git 历史'
+    required: false
+    default: 'true'
+
+outputs:
+  body_file:
+    description: '生成的 Markdown 文件路径'
+  previous_tag:
+    description: '上一个基准 Tag；首次发布时为空'
+  commit_count:
+    description: '基准 Tag 到当前提交之间的提交数'
+  artifact_count:
+    description: 'Release 模式识别的产物数量；changelog 模式为 0'
+  build_time:
+    description: 'Release 模式的构建时间'
+  build_date:
+    description: 'Release 模式的构建日期，格式为 YYYY-MM-DD'
+
+runs:
+  using: 'docker'
+  image: 'Dockerfile'

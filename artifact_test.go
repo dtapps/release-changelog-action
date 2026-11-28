@@ -1,0 +1,178 @@
+package main
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func writeArtifact(t *testing.T, dir, name, content string) {
+	t.Helper()
+	if err := os.WriteFile(filepath.Join(dir, name), []byte(content), 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestParseArtifact(t *testing.T) {
+	for _, tc := range []struct {
+		name, platform, arch, ext, app, kind string
+	}{
+		{"App-1.2.3-nightly.20261128-linux-amd64.tar.gz", "Linux", "x86_64", ".tar.gz", "App", ""},
+		{"App_amd64.deb", "Linux", "x86_64", ".deb", "App", ""},
+		{"App_x86_64.ipk", "Linux", "x86_64", ".ipk", "App", ""},
+		{"App-arm64.fpk", "fnOS", "ARM64", ".fpk", "App", ""},
+		{"App-windows-amd64-install.exe", "Windows", "x86_64", ".exe", "App", "installer"},
+		{"App-darwin-arm64.zip", "macOS", "ARM64", ".zip", "App", ""},
+		{"backend-linux-amd64.pkg.tar.zst", "Linux", "x86_64", ".pkg.tar.zst", "backend", ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			item := artifact{Name: tc.name}
+			if !parseArtifact(&item) {
+				t.Fatal("parseArtifact() rejected file")
+			}
+			if item.Platform != tc.platform || item.Arch != tc.arch || item.Ext != tc.ext || item.App != tc.app || item.Kind != tc.kind {
+				t.Fatalf("artifact = %+v", item)
+			}
+		})
+	}
+	for _, name := range []string{"SHA256SUMS", "notes.md", "metadata.json", "binary"} {
+		if parseArtifact(&artifact{Name: name}) {
+			t.Errorf("parseArtifact(%q) should reject file", name)
+		}
+	}
+}
+
+func TestListArtifactsSortsAndFilters(t *testing.T) {
+	dir := t.TempDir()
+	for _, name := range []string{
+		"App-darwin-arm64.tar.gz", "App-windows-amd64.exe.zip", "App-linux-amd64.tar.gz",
+		"App-linux-arm64.tar.gz", "SHA256SUMS", "notes.md",
+	} {
+		writeArtifact(t, dir, name, "x")
+	}
+	items, err := listArtifacts(dir, "single")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var names []string
+	for _, item := range items {
+		names = append(names, item.Name)
+	}
+	want := []string{"App-linux-amd64.tar.gz", "App-linux-arm64.tar.gz", "App-windows-amd64.exe.zip", "App-darwin-arm64.tar.gz"}
+	if strings.Join(names, ",") != strings.Join(want, ",") {
+		t.Fatalf("names = %v, want %v", names, want)
+	}
+}
+
+func TestListArtifactsRejectsEmpty(t *testing.T) {
+	dir := t.TempDir()
+	writeArtifact(t, dir, "SHA256SUMS", "x")
+	if _, err := listArtifacts(dir, "single"); err == nil {
+		t.Fatal("expected empty artifact error")
+	}
+}
+
+func TestListArtifactsTripletSortsByComponent(t *testing.T) {
+	dir := t.TempDir()
+	for _, name := range []string{"reporter-linux-amd64.tar.gz", "backend-darwin-arm64.tar.gz", "backend-linux-amd64.tar.gz"} {
+		writeArtifact(t, dir, name, "x")
+	}
+	items, err := listArtifacts(dir, "triplet")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if items[0].Component != "backend" || items[0].Platform != "Linux" || items[1].Component != "backend" || items[2].Component != "reporter" {
+		t.Fatalf("items = %+v", items)
+	}
+}
+
+func TestDescribeArtifact(t *testing.T) {
+	for _, tc := range []struct{ name, want string }{
+		{"App-darwin-arm64.zip", "macOS 应用包（zip，解压得到 App.app）"},
+		{"App_amd64.deb", "Debian/Ubuntu 安装包（dpkg -i）"},
+		{"App-arm64.fpk", "飞牛 fnOS 应用包（应用中心 → 手动安装）"},
+		{"App-linux-amd64.tar.gz", "Linux 通用包（tar.gz，解压即用）"},
+	} {
+		item := artifact{Name: tc.name}
+		parseArtifact(&item)
+		if got := describeArtifact(item); got != tc.want {
+			t.Errorf("describeArtifact(%q) = %q, want %q", tc.name, got, tc.want)
+		}
+	}
+	t.Setenv("DESC_LINUX_DEB", "自定义 deb")
+	item := artifact{Name: "App_amd64.deb"}
+	parseArtifact(&item)
+	if got := describeArtifact(item); got != "自定义 deb" {
+		t.Fatalf("override = %q", got)
+	}
+}
+
+func TestFormatSize(t *testing.T) {
+	for _, tc := range []struct {
+		size int64
+		want string
+	}{{0, "0B"}, {1023, "1023B"}, {1024, "1K"}, {1024 * 1024, "1M"}} {
+		if got := formatSize(tc.size); got != tc.want {
+			t.Errorf("formatSize(%d) = %q, want %q", tc.size, got, tc.want)
+		}
+	}
+}
+
+func TestBuildRelease(t *testing.T) {
+	dir := t.TempDir()
+	writeArtifact(t, dir, "App-linux-amd64.tar.gz", strings.Repeat("x", 2048))
+	writeArtifact(t, dir, "App-windows-amd64.exe.zip", "x")
+	writeArtifact(t, dir, "SHA256SUMS", "sum")
+	repo := &fakeRepository{tags: []string{"v1.0.0"}, commits: []commit{{SHA: strings.Repeat("a", 40), Short: "aaaaaaa", Subject: "feat: 新功能", Author: "dtapps"}}}
+	version, _ := parseVersion("v1.1.0-rc.1")
+	cfg := settings{
+		workspace: dir, outFile: filepath.Join(dir, "release_body.md"), artifactDir: dir,
+		repoURL: "https://github.com/dtapps/app", commitURL: "https://github.com/dtapps/app/commit",
+		downloadBase: "https://github.com/dtapps/app/releases/download/v1.1.0-rc.1",
+		stableURL:    "https://github.com/dtapps/app/releases", artifactLayout: "single", changelogLimit: 50,
+		buildTime: "2026-11-28 00:00:00 UTC",
+	}
+	result, err := buildRelease(repo, version, cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result.ArtifactCount != 2 || result.CommitCount != 1 || !result.HasChecksums || result.PreviousTag != "v1.0.0" {
+		t.Fatalf("result = %+v", result)
+	}
+	body, err := renderRelease(result)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		"## ⚠️ 预发布版本", "| 版本号 | v1.1.0-rc.1 |", "| 提交 | [aaaaaaa](",
+		"| Linux | x86_64 | [App-linux-amd64.tar.gz]", "2K", "Windows（PowerShell）",
+		"Get-FileHash .\\App-windows-amd64.exe.zip -Algorithm SHA256", "## 校验", "## 更新内容", "feat: 新功能",
+	} {
+		if !strings.Contains(body, want) {
+			t.Errorf("body missing %q:\n%s", want, body)
+		}
+	}
+	if strings.Contains(body, "SHA256SUMS |") {
+		t.Fatalf("checksum file should not appear in download table:\n%s", body)
+	}
+}
+
+func TestRenderReleaseTripletAndNoChecksums(t *testing.T) {
+	version, _ := parseVersion("v1.0.0")
+	result := generateResult{
+		Version: version, Changelog: "首次发布", BuildTime: "2026-11-28 00:00:00 UTC",
+		ArtifactLayout: "triplet", DownloadBase: "https://example.com/dl", ArtifactCount: 1,
+		Artifacts: []artifact{{Name: "backend-linux-amd64.tar.gz", Platform: "Linux", Arch: "x86_64", Component: "backend", Ext: ".tar.gz", App: "backend"}},
+	}
+	body, err := renderRelease(result)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(body, "| 组件 | 平台 | 架构 | 文件 | 大小 | 说明 |") || !strings.Contains(body, "| backend | Linux | x86_64 |") {
+		t.Fatalf("body = %q", body)
+	}
+	if strings.Contains(body, "## 校验") || strings.Contains(body, "预发布版本") {
+		t.Fatalf("body = %q", body)
+	}
+}

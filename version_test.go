@@ -1,0 +1,111 @@
+package main
+
+import "testing"
+
+func TestParseVersion(t *testing.T) {
+	for _, tc := range []struct {
+		input   string
+		tag     string
+		channel string
+		pre     bool
+	}{
+		{"1.2.3", "v1.2.3", "stable", false},
+		{"V1.2.3", "v1.2.3", "stable", false},
+		{"v1.2.3-rc.10", "v1.2.3-rc.10", "rc", true},
+		{"v1.2.3-nightly.20261128", "v1.2.3-nightly.20261128", "nightly", true},
+	} {
+		t.Run(tc.input, func(t *testing.T) {
+			got, err := parseVersion(tc.input)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got.Tag != tc.tag || got.Channel != tc.channel || got.Prerelease != tc.pre {
+				t.Fatalf("parseVersion() = %+v", got)
+			}
+		})
+	}
+	for _, input := range []string{"", "nightly", "v1.2", "v1.2.3-rc1", "v1.2.3;rm"} {
+		if _, err := parseVersion(input); err == nil {
+			t.Errorf("parseVersion(%q) should fail", input)
+		}
+	}
+}
+
+func TestPreviousTag(t *testing.T) {
+	current, _ := parseVersion("v1.2.3")
+	for _, tc := range []struct {
+		name string
+		tags []string
+		want string
+	}{
+		{"first release", nil, ""},
+		{"ignores invalid tags", []string{"docker-v9.0.0", "v1.2.3.4", "1.2.2"}, ""},
+		{"excludes newer despite numeric order", []string{"v1.2.2", "v1.10.0", "v1.9.9"}, "v1.2.2"},
+		{"excludes newer", []string{"v1.2.2", "v2.0.0"}, "v1.2.2"},
+		{"excludes prerelease", []string{"v1.2.2", "v1.2.3-rc.9"}, "v1.2.2"},
+		{"current only", []string{"v1.2.3"}, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := previousTag(current, tc.tags)
+			if err != nil || got != tc.want {
+				t.Fatalf("previousTag() = %q, %v; want %q", got, err, tc.want)
+			}
+		})
+	}
+}
+
+func TestPreviousTagUsesNumericStableOrder(t *testing.T) {
+	current, _ := parseVersion("v2.0.0")
+	got, err := previousTag(current, []string{"v1.2.2", "v1.10.0", "v1.9.9"})
+	if err != nil || got != "v1.10.0" {
+		t.Fatalf("previousTag() = %q, %v", got, err)
+	}
+}
+
+func TestPreviousTagChannels(t *testing.T) {
+	for _, tc := range []struct {
+		version string
+		tags    []string
+		want    string
+	}{
+		{"v1.2.3-rc.10", []string{"v1.2.3-rc.2", "v1.2.3-rc.9", "v1.2.3-beta.20", "v1.2.2"}, "v1.2.3-rc.9"},
+		{"v1.2.3-rc.1", []string{"v1.2.3-rc.2", "v1.2.2"}, "v1.2.2"},
+		{"v1.2.3-beta.2", []string{"v1.2.3-beta.1", "v1.2.3-alpha.9", "v1.2.2"}, "v1.2.3-beta.1"},
+		{"v1.2.3-nightly.20261128", []string{"v1.2.3-nightly.20261127", "v1.2.3-nightly.20261129", "v1.2.2"}, "v1.2.3-nightly.20261127"},
+	} {
+		t.Run(tc.version, func(t *testing.T) {
+			current, _ := parseVersion(tc.version)
+			got, err := previousTag(current, tc.tags)
+			if err != nil || got != tc.want {
+				t.Fatalf("previousTag() = %q, %v; want %q", got, err, tc.want)
+			}
+		})
+	}
+}
+
+func TestPreviousTagErrorsWhenNoOlderBase(t *testing.T) {
+	current, _ := parseVersion("v2.0.0-rc.1")
+	if _, err := previousTag(current, []string{"v2.0.0", "v3.0.0"}); err == nil {
+		t.Fatal("expected error instead of reporting first release")
+	}
+}
+
+func TestCompareVersions(t *testing.T) {
+	for _, tc := range []struct {
+		a, b string
+		want int
+	}{
+		{"v1.2.3-rc.10", "v1.2.3-rc.2", 1},
+		{"v1.2.3-rc", "v1.2.3-rc.1", -1},
+		{"v1.2.3-rc", "v1.2.3-rc", 0},
+		{"v1.2.3", "v1.2.3-rc.10", 1},
+		{"v1.2.3-beta.1", "v1.2.3-rc.1", -1},
+		{"v1.10.0", "v1.9.9", 1},
+	} {
+		a, _ := parseVersion(tc.a)
+		b, _ := parseVersion(tc.b)
+		if got := compareVersions(a, b); got != tc.want {
+			t.Errorf("compareVersions(%s, %s) = %d, want %d", tc.a, tc.b, got, tc.want)
+		}
+	}
+}

@@ -1,0 +1,209 @@
+# release-changelog-action
+
+[![Release](https://img.shields.io/github/v/release/dtapps/release-changelog-action?style=flat)](https://github.com/dtapps/release-changelog-action/releases) [![Go Version](https://img.shields.io/github/go-mod/go-version/dtapps/release-changelog-action?style=flat)](https://go.dev/) [![License](https://img.shields.io/github/license/dtapps/release-changelog-action?style=flat)](LICENSE) [![Stars](https://img.shields.io/github/stars/dtapps/release-changelog-action?style=flat)](https://github.com/dtapps/release-changelog-action/stargazers) [![Issues](https://img.shields.io/github/issues/dtapps/release-changelog-action?style=flat)](https://github.com/dtapps/release-changelog-action/issues)
+
+在 GitHub Actions 中根据 Git Tag 和提交记录生成更新内容，并生成可直接用于 GitHub Release 的正文。
+
+- `changelog`：生成 Markdown 更新内容。
+- `release`：生成包含版本、提交、构建时间、下载附件和校验说明的 Release 正文。
+- 自动推导仓库地址、下载地址、提交链接和当前提交 SHA。
+- 不创建、删除或移动 Release / Git Tag。
+
+## 快速开始
+
+### 生成更新内容
+
+```yaml
+name: Generate changelog
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+
+jobs:
+  changelog:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: 生成更新内容
+        id: changelog
+        uses: dtapps/release-changelog-action@main
+        with:
+          mode: changelog
+          version: ${{ github.ref_name }}
+          fetch_tags: false
+
+      - name: 查看输出文件
+        env:
+          BODY_FILE: ${{ steps.changelog.outputs.body_file }}
+        run: cat "$BODY_FILE"
+```
+
+### 生成 Release 正文
+
+先将待发布的压缩包或安装包放入 `dist/`，再运行 Action。
+
+```yaml
+name: Generate release body
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: 准备发布产物
+        run: |
+          mkdir -p dist
+          printf 'artifact\n' > dist/App-linux-amd64.tar.gz
+
+      - name: 生成 Release 正文
+        id: release
+        uses: dtapps/release-changelog-action@main
+        with:
+          mode: release
+          version: ${{ github.ref_name }}
+          artifact_dir: dist
+          fetch_tags: false
+
+      - name: 上传正文附件
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-body
+          path: ${{ steps.release.outputs.body_file }}
+```
+
+生产环境建议将 `@main` 替换为已验证的版本 Tag 或 commit SHA。
+
+## 输入
+
+GitHub Actions 会将 `with` 参数转换为 `INPUT_*` 环境变量。布尔值使用 `true` / `false`。
+
+| 参数              | 类型    | 默认值                                   | 说明                                               |
+|-------------------|---------|------------------------------------------|----------------------------------------------------|
+| `mode`            | string  | 无，必填                                 | `changelog` / `release`                            |
+| `version`         | string  | 无，必填                                 | 待生成内容的版本号，例如 `v1.2.3`、`1.2.3-rc.1`    |
+| `workspace`       | string  | `GITHUB_WORKSPACE`                       | Git 仓库目录；未设置 GitHub 环境变量时为 `.`       |
+| `out_file`        | string  | `release_body.md`                        | 正文输出文件，相对路径基于 `workspace`             |
+| `repo_url`        | string  | `GITHUB_SERVER_URL/GITHUB_REPOSITORY`    | 仓库页面地址                                       |
+| `download_base`   | string  | `{repo_url}/releases/download/{version}` | 附件下载地址前缀                                   |
+| `stable_url`      | string  | `{repo_url}/releases`                    | 最新正式版页面地址                                 |
+| `commit_url`      | string  | `{repo_url}/commit`                      | 提交详情页地址前缀                                 |
+| `commit`          | string  | `GITHUB_SHA`                             | 发布提交，只接受 40 位小写十六进制 SHA             |
+| `build_time`      | string  | 当前 UTC 时间                            | 构建时间，格式为 `YYYY-MM-DD HH:mm:ss UTC`         |
+| `artifact_dir`    | string  | `dist`                                   | 发布产物目录，相对路径基于 `workspace`             |
+| `artifact_layout` | string  | `single`                                 | `single`：单组件产物；`triplet`：多组件产物        |
+| `changelog_limit` | integer | `50`                                     | 每个提交分组最多展示的条数，`0` 表示不展示具体条目 |
+| `fetch_tags`      | boolean | `true`                                   | 是否尽力执行 `git fetch --tags --quiet --force`    |
+| `fetch_history`   | boolean | `true`                                   | 浅克隆时是否尽力补全 Git 历史                      |
+
+`repo_url` 未显式设置时，Action 会从 `GITHUB_SERVER_URL` 和 `GITHUB_REPOSITORY` 自动生成，因此兼容 GitHub.com 和 GitHub Enterprise。
+
+离线渲染 Release 正文时，可以不提供 `repo_url`，但必须同时提供 `download_base` 和 `commit_url`。
+
+## 输出
+
+通过 `${{ steps.<step-id>.outputs.<output-name> }}` 读取。
+
+| 输出             | 模式      | 说明                                               |
+|------------------|-----------|----------------------------------------------------|
+| `body_file`      | 全部      | 生成的 Markdown 文件路径                           |
+| `previous_tag`   | 全部      | 用于生成更新内容的上一个 Tag；首次发布时为空       |
+| `commit_count`   | 全部      | 上个 Tag 到当前提交之间的提交数                    |
+| `artifact_count` | 全部      | Release 模式识别的产物数量；`changelog` 模式为 `0` |
+| `build_time`     | `release` | 构建时间                                           |
+| `build_date`     | `release` | 按运行时区转换后的构建日期，格式为 `YYYY-MM-DD`    |
+
+输出通过 `GITHUB_OUTPUT` 写入，不使用已弃用的 `set-output` 命令。
+
+## 版本与更新内容规则
+
+- 输入可省略 `v` 前缀；输出统一使用小写 `v`。
+- 支持 `vX.Y.Z`、`vX.Y.Z-rc.N`、`vX.Y.Z-beta.N`、`vX.Y.Z-alpha.N` 和 `vX.Y.Z-nightly.YYYYMMDD`。
+- 版本号按数字比较，不使用字符串排序。
+- 优先选择同渠道且版本更早的最大 Tag；预发布版本找不到同渠道基准时回退到正式版。
+- 仓库没有任何可比较 Tag 时输出“首次发布”。
+- 仓库存在其他版本 Tag，但找不到更早基准时失败，避免生成错误的更新范围。
+- 更新内容按提交类型分组，包括 Features、Bug Fixes、Documentation、Performance、Refactor、Tests 等。
+- 每个分组默认最多展示 50 条，超出数量会在正文末尾汇总。
+
+## Release 产物
+
+`release` 模式读取 `artifact_dir` 中的文件，支持以下扩展名：
+
+`.pkg.tar.zst`、`.exe.zip`、`.tar.gz`、`.AppImage`、`.deb`、`.rpm`、`.apk`、`.ipk`、`.fpk`、`.zip`、`.exe`
+
+推荐文件名包含应用名、平台和架构，例如：
+
+```text
+App-linux-amd64.tar.gz
+App-linux-arm64.tar.gz
+App-windows-amd64.exe.zip
+App-darwin-arm64.zip
+```
+
+识别规则：
+
+- `linux`、`windows`、`darwin` 分别显示为 Linux、Windows、macOS。
+- `amd64` / `x86_64` 显示为 `x86_64`。
+- `arm64` / `aarch64` 显示为 `ARM64`。
+- `.deb`、`.rpm`、`.apk`、`.ipk`、`.pkg.tar.zst`、`.AppImage` 默认按 Linux 产物展示。
+- `.exe`、`.exe.zip`、`.zip` 默认按 Windows 产物展示；`.fpk` 默认按 fnOS 产物展示。
+- 多组件项目使用 `artifact_layout: triplet`，文件名第一段作为组件名。
+
+如果产物目录存在 `SHA256SUMS`，Release 正文会追加各平台的校验命令。没有可识别产物时，`release` 模式会失败。
+
+## 权限与排障
+
+- 声明 `permissions: contents: read`，不要授予不必要的写权限。
+- 建议使用 `actions/checkout@v4` 并设置 `fetch-depth: 0`，以便完整读取 Tag 和提交历史。
+- `fetch_tags: true` 会复用检出仓库的 Git 凭据拉取远端 Tag；离线场景可设置为 `false`。
+- 拉取 Tag 或补全历史失败只告警，继续使用本地数据；需要完整基准时应检查远端访问和本地仓库状态。
+- `version` 必须是具体版本号，不会把 `nightly` 自动推导为日期版本。
+- `commit` 非法、版本号非法、URL 非法或步骤输出值包含换行时，Action 以非零退出码结束。
+- Action 只生成本地正文文件，不创建 Release、不删除 Tag、不修改远端仓库。
+
+## 本地开发
+
+需要 Go 1.27.4 及以上版本。
+
+```bash
+go build -o release-changelog-action .
+go test ./...
+```
+
+本地运行时设置 `INPUT_*` 环境变量，并通过 `GITHUB_OUTPUT` 指定步骤输出文件：
+
+```bash
+INPUT_MODE=changelog \
+INPUT_VERSION=v1.2.3 \
+GITHUB_WORKSPACE="$PWD" \
+GITHUB_SERVER_URL=https://github.com \
+GITHUB_REPOSITORY=dtapps/release-changelog-action \
+GITHUB_SHA="$(git rev-parse HEAD)" \
+GITHUB_OUTPUT="$PWD/github-output" \
+INPUT_FETCH_TAGS=false \
+INPUT_FETCH_HISTORY=false \
+go run .
+```
+
+## 许可证
+
+MIT License
