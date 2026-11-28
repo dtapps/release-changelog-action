@@ -1,0 +1,290 @@
+package main
+
+import (
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"sort"
+	"strconv"
+	"strings"
+)
+
+const (
+	modeChangelog = "changelog"
+	modeRelease   = "release"
+)
+
+type settings struct {
+	mode           string
+	version        string
+	workspace      string
+	outFile        string
+	repoURL        string
+	downloadBase   string
+	stableURL      string
+	commitURL      string
+	commit         string
+	buildTime      string
+	artifactDir    string
+	artifactLayout string
+	changelogLimit int
+	fetchTags      bool
+	fetchHistory   bool
+}
+
+func main() {
+	if err := run(os.Stdout, os.Stderr); err != nil {
+		fmt.Fprintf(os.Stderr, "错误: %v\n", err)
+		os.Exit(1)
+	}
+}
+
+func run(stdout, stderr io.Writer) error {
+	cfg, version, err := readSettings()
+	if err != nil {
+		return err
+	}
+	repo := newGitRepository(cfg.workspace)
+	if cfg.fetchTags {
+		if err := repo.FetchTags(); err != nil {
+			_, _ = fmt.Fprintln(stderr, "提示：拉取远端 Tag 失败，继续使用本地 Tag")
+		}
+	}
+	if cfg.fetchHistory {
+		repo.FetchHistory(stderr)
+	}
+
+	result := generateResult{Version: version, Workspace: cfg.workspace, OutFile: cfg.outFile, ChangelogOnly: cfg.mode == modeChangelog}
+	switch cfg.mode {
+	case modeChangelog:
+		result.Changelog, result.PreviousTag, result.CommitCount, err = buildChangelog(repo, version, cfg.repoURL, cfg.commitURL, cfg.changelogLimit)
+	case modeRelease:
+		result, err = buildRelease(repo, version, cfg)
+	}
+	if err != nil {
+		return err
+	}
+	if err := writeResult(result, stdout); err != nil {
+		return err
+	}
+	outputs := map[string]string{
+		"body_file":      result.OutFile,
+		"previous_tag":   result.PreviousTag,
+		"commit_count":   strconv.Itoa(result.CommitCount),
+		"artifact_count": strconv.Itoa(result.ArtifactCount),
+	}
+	if cfg.mode == modeRelease {
+		outputs["build_time"] = result.BuildTime
+		outputs["build_date"] = displayTime(result.BuildTime, localLocation())
+	}
+	return writeOutputs(outputs)
+}
+
+func readSettings() (settings, Version, error) {
+	cfg := settings{
+		mode:           strings.TrimSpace(os.Getenv("INPUT_MODE")),
+		version:        strings.TrimSpace(os.Getenv("INPUT_VERSION")),
+		workspace:      getEnv("INPUT_WORKSPACE", getEnv("GITHUB_WORKSPACE", ".")),
+		outFile:        getEnv("INPUT_OUT_FILE", "release_body.md"),
+		repoURL:        firstEnv("INPUT_REPO_URL"),
+		downloadBase:   strings.TrimSpace(os.Getenv("INPUT_DOWNLOAD_BASE")),
+		stableURL:      strings.TrimSpace(os.Getenv("INPUT_STABLE_URL")),
+		commitURL:      strings.TrimSpace(os.Getenv("INPUT_COMMIT_URL")),
+		commit:         firstEnv("INPUT_COMMIT", "GITHUB_SHA"),
+		buildTime:      strings.TrimSpace(os.Getenv("INPUT_BUILD_TIME")),
+		artifactDir:    getEnv("INPUT_ARTIFACT_DIR", "dist"),
+		artifactLayout: getEnv("INPUT_ARTIFACT_LAYOUT", "single"),
+		changelogLimit: 50,
+	}
+	if cfg.repoURL == "" {
+		cfg.repoURL = githubRepositoryURL()
+	}
+	var errs []string
+	if cfg.mode != modeChangelog && cfg.mode != modeRelease {
+		errs = append(errs, fmt.Sprintf("INPUT_MODE 必须是 changelog / release，当前值: %q", cfg.mode))
+	}
+	version, err := parseVersion(cfg.version)
+	if err != nil {
+		errs = append(errs, err.Error())
+	}
+	if value := strings.TrimSpace(os.Getenv("INPUT_CHANGELOG_LIMIT")); value != "" {
+		cfg.changelogLimit, err = strconv.Atoi(value)
+		if err != nil || cfg.changelogLimit < 0 {
+			errs = append(errs, fmt.Sprintf("INPUT_CHANGELOG_LIMIT 必须是非负整数，当前值: %q", value))
+		}
+	}
+	if cfg.artifactLayout != "single" && cfg.artifactLayout != "triplet" {
+		errs = append(errs, fmt.Sprintf("INPUT_ARTIFACT_LAYOUT 必须是 single / triplet，当前值: %q", cfg.artifactLayout))
+	}
+	if cfg.commit != "" && !commitPattern.MatchString(cfg.commit) {
+		errs = append(errs, "INPUT_COMMIT 必须是 40 位小写十六进制 SHA")
+	}
+	if strings.ContainsAny(cfg.buildTime, "\r\n") {
+		errs = append(errs, "INPUT_BUILD_TIME 不能包含换行")
+	}
+	var boolErr error
+	cfg.fetchTags, boolErr = parseBoolEnv("INPUT_FETCH_TAGS", true)
+	if boolErr != nil {
+		errs = append(errs, boolErr.Error())
+	}
+	cfg.fetchHistory, boolErr = parseBoolEnv("INPUT_FETCH_HISTORY", true)
+	if boolErr != nil {
+		errs = append(errs, boolErr.Error())
+	}
+	if cfg.mode == modeRelease {
+		if cfg.repoURL == "" && (cfg.downloadBase == "" || cfg.commitURL == "") {
+			errs = append(errs, "release 模式需要 GitHub 仓库信息或 INPUT_REPO_URL；离线渲染时请同时提供 INPUT_DOWNLOAD_BASE 与 INPUT_COMMIT_URL")
+		}
+		if cfg.repoURL != "" && !validHTTPURL(cfg.repoURL) {
+			errs = append(errs, "INPUT_REPO_URL 必须是 http(s) URL")
+		}
+		for name, value := range map[string]string{"INPUT_DOWNLOAD_BASE": cfg.downloadBase, "INPUT_STABLE_URL": cfg.stableURL, "INPUT_COMMIT_URL": cfg.commitURL} {
+			if value != "" && !validHTTPURL(value) {
+				errs = append(errs, name+" 必须是 http(s) URL")
+			}
+		}
+	}
+	if len(errs) > 0 {
+		return settings{}, Version{}, fmt.Errorf("参数校验失败:\n  - %s", strings.Join(errs, "\n  - "))
+	}
+	workspace, err := filepath.Abs(cfg.workspace)
+	if err != nil {
+		return settings{}, Version{}, fmt.Errorf("工作区路径无效: %w", err)
+	}
+	cfg.workspace = workspace
+	cfg.outFile = resolveWorkspacePath(workspace, cfg.outFile)
+	cfg.artifactDir = resolveWorkspacePath(workspace, cfg.artifactDir)
+	cfg.repoURL = strings.TrimRight(cfg.repoURL, "/")
+	if cfg.mode == modeRelease {
+		if cfg.downloadBase == "" {
+			cfg.downloadBase = cfg.repoURL + "/releases/download/" + version.Tag
+		}
+		if cfg.stableURL == "" && cfg.repoURL != "" {
+			cfg.stableURL = cfg.repoURL + "/releases"
+		}
+		if cfg.commitURL == "" && cfg.repoURL != "" {
+			cfg.commitURL = cfg.repoURL + "/commit"
+		}
+		cfg.downloadBase = strings.TrimRight(cfg.downloadBase, "/")
+		cfg.commitURL = strings.TrimRight(cfg.commitURL, "/")
+	}
+	return cfg, version, nil
+}
+
+type generateResult struct {
+	Version        Version
+	Workspace      string
+	OutFile        string
+	Changelog      string
+	ChangelogOnly  bool
+	PreviousTag    string
+	Commit         string
+	CommitURL      string
+	RepoURL        string
+	DownloadBase   string
+	StableURL      string
+	BuildTime      string
+	ArtifactDir    string
+	ArtifactLayout string
+	Artifacts      []artifact
+	ArtifactCount  int
+	CommitCount    int
+	HasChecksums   bool
+}
+
+func writeResult(result generateResult, stdout io.Writer) error {
+	body := result.Changelog
+	if !result.ChangelogOnly {
+		var err error
+		body, err = renderRelease(result)
+		if err != nil {
+			return err
+		}
+	}
+	if !strings.HasSuffix(body, "\n") {
+		body += "\n"
+	}
+	if err := os.WriteFile(result.OutFile, []byte(body), 0o600); err != nil {
+		return fmt.Errorf("写入正文失败: %w", err)
+	}
+	if _, err := io.WriteString(stdout, body); err != nil {
+		return fmt.Errorf("输出正文失败: %w", err)
+	}
+	return nil
+}
+
+func writeOutputs(outputs map[string]string) error {
+	path := strings.TrimSpace(os.Getenv("GITHUB_OUTPUT"))
+	if path == "" {
+		return fmt.Errorf("缺少 GITHUB_OUTPUT，无法写入步骤输出")
+	}
+	file, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o600)
+	if err != nil {
+		return fmt.Errorf("打开 GITHUB_OUTPUT 失败: %w", err)
+	}
+	keys := make([]string, 0, len(outputs))
+	for key := range outputs {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		value := outputs[key]
+		if strings.ContainsAny(value, "\r\n") {
+			_ = file.Close()
+			return fmt.Errorf("输出 %s 包含换行，无法通过 GITHUB_OUTPUT 传递", key)
+		}
+		if _, err := fmt.Fprintf(file, "%s=%s\n", key, value); err != nil {
+			_ = file.Close()
+			return fmt.Errorf("写入输出 %s 失败: %w", key, err)
+		}
+	}
+	if err := file.Close(); err != nil {
+		return fmt.Errorf("关闭 GITHUB_OUTPUT 失败: %w", err)
+	}
+	return nil
+}
+
+func resolveWorkspacePath(workspace, value string) string {
+	if filepath.IsAbs(value) {
+		return filepath.Clean(value)
+	}
+	return filepath.Join(workspace, value)
+}
+
+func githubRepositoryURL() string {
+	server := strings.TrimRight(strings.TrimSpace(os.Getenv("GITHUB_SERVER_URL")), "/")
+	repository := strings.Trim(strings.TrimSpace(os.Getenv("GITHUB_REPOSITORY")), "/")
+	if server == "" || repository == "" {
+		return ""
+	}
+	return server + "/" + repository
+}
+
+func getEnv(key, fallback string) string {
+	if value := os.Getenv(key); value != "" {
+		return value
+	}
+	return fallback
+}
+
+func firstEnv(keys ...string) string {
+	for _, key := range keys {
+		if value := strings.TrimSpace(os.Getenv(key)); value != "" {
+			return strings.TrimRight(value, "/")
+		}
+	}
+	return ""
+}
+
+func parseBoolEnv(key string, fallback bool) (bool, error) {
+	value := strings.TrimSpace(os.Getenv(key))
+	if value == "" {
+		return fallback, nil
+	}
+	parsed, err := strconv.ParseBool(value)
+	if err != nil {
+		return false, fmt.Errorf("%s 必须是布尔值，当前值: %q", key, value)
+	}
+	return parsed, nil
+}
