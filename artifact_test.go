@@ -165,13 +165,12 @@ func TestBuildReleaseDefaultBuildTimeUsesLocalTimezone(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, tc := range []struct {
-		name       string
-		timezone   string
-		wantSuffix string
-		wantOffset int
+		name     string
+		timezone string
+		location *time.Location
 	}{
-		{name: "local timezone", timezone: "Asia/Shanghai", wantSuffix: "+08:00", wantOffset: 8 * 60 * 60},
-		{name: "UTC fallback", timezone: "Invalid/Timezone", wantSuffix: "Z", wantOffset: 0},
+		{name: "local timezone", timezone: "Asia/Shanghai", location: location},
+		{name: "UTC fallback", timezone: "Invalid/Timezone", location: time.UTC},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Setenv("TZ", tc.timezone)
@@ -182,20 +181,18 @@ func TestBuildReleaseDefaultBuildTimeUsesLocalTimezone(t *testing.T) {
 				workspace: dir, outFile: filepath.Join(dir, "release_body.md"), artifactDir: dir,
 				artifactLayout: "single", changelogLimit: 50,
 			}
+			before := time.Now().In(tc.location)
 			result, err := buildRelease(&fakeRepository{}, version, cfg)
 			if err != nil {
 				t.Fatal(err)
 			}
-			if !strings.HasSuffix(result.BuildTime, tc.wantSuffix) {
-				t.Fatalf("BuildTime = %q, want suffix %q", result.BuildTime, tc.wantSuffix)
+			after := time.Now().In(tc.location)
+			parsed, err := time.ParseInLocation(time.DateTime, result.BuildTime, tc.location)
+			if err != nil {
+				t.Fatalf("BuildTime = %q, want %s format: %v", result.BuildTime, time.DateTime, err)
 			}
-			parsed, ok := parseCreatedAt(result.BuildTime, location)
-			if !ok {
-				t.Fatalf("parseCreatedAt(%q) failed", result.BuildTime)
-			}
-			_, offset := parsed.Zone()
-			if offset != tc.wantOffset {
-				t.Fatalf("offset = %d, want %d", offset, tc.wantOffset)
+			if parsed.Before(before.Add(-time.Second)) || parsed.After(after.Add(time.Second)) {
+				t.Fatalf("BuildTime = %q, want current time in %s", result.BuildTime, tc.location)
 			}
 		})
 	}

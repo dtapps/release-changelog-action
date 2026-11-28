@@ -67,7 +67,7 @@ GitHub Actions 会将 `with` 参数注入为 `INPUT_*` 环境变量。布尔值�
 | `stable_url`      | string  | `{repo_url}/releases`                    | 最新正式版页面地址                               |
 | `commit_url`      | string  | `{repo_url}/commit`                      | 提交详情页地址前缀                               |
 | `commit`          | string  | `GITHUB_SHA`                             | 40 位小写十六进制提交 SHA                        |
-| `build_time`      | string  | 当前本地时区；无法获取时 UTC             | 构建时间，默认格式为 RFC3339                     |
+| `build_time`      | string  | 当前本地时区；无法获取时 UTC             | 构建时间，默认格式为 `YYYY-MM-DD HH:mm:ss`       |
 | `artifact_dir`    | string  | `dist`                                   | 发布产物目录                                     |
 | `artifact_layout` | string  | `single`                                 | `single` / `triplet`                             |
 | `changelog_limit` | integer | `50`                                     | 每个分组最多展示的提交数，`0` 表示不展示具体条目 |

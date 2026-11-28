@@ -32,7 +32,7 @@ func buildRelease(repo repository, version Version, cfg settings) (generateResul
 	}
 	result.BuildTime = cfg.buildTime
 	if result.BuildTime == "" {
-		result.BuildTime = time.Now().In(localLocation()).Format(time.RFC3339)
+		result.BuildTime = time.Now().In(localLocation()).Format(time.DateTime)
 	}
 	return result, nil
 }

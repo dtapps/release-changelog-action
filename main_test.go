@@ -21,6 +21,21 @@ func clearInputEnv(t *testing.T) {
 	}
 }
 
+func TestRunPrintsTimeInfoToStderr(t *testing.T) {
+	clearInputEnv(t)
+	t.Setenv("TZ", "UTC")
+	var stdout, stderr bytes.Buffer
+	if err := run(&stdout, &stderr); err == nil {
+		t.Fatal("run() should fail without required inputs")
+	}
+	if !strings.Contains(stderr.String(), "当前时间: ") || !strings.Contains(stderr.String(), "UTC (Z)") {
+		t.Fatalf("stderr = %q, want timezone info", stderr.String())
+	}
+	if stdout.Len() != 0 {
+		t.Fatalf("stdout = %q, want empty", stdout.String())
+	}
+}
+
 func TestReadSettingsDefaults(t *testing.T) {
 	clearInputEnv(t)
 	workspace := t.TempDir()
