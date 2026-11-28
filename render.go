@@ -30,9 +30,13 @@ func buildRelease(repo repository, version Version, cfg settings) (generateResul
 	if result.Commit == "" {
 		result.Commit, _ = repo.HeadCommit()
 	}
-	result.BuildTime = cfg.buildTime
-	if result.BuildTime == "" {
-		result.BuildTime = time.Now().In(localLocation()).Format(time.RFC3339)
+	location := localLocation()
+	if cfg.buildTime == "" {
+		result.BuildTime = time.Now().In(location).Format(time.DateTime)
+	} else if parsed, ok := parseCreatedAt(cfg.buildTime, location); ok {
+		result.BuildTime = parsed.In(location).Format(time.DateTime)
+	} else {
+		return result, fmt.Errorf("INPUT_BUILD_TIME 无法解析，当前值: %q", cfg.buildTime)
 	}
 	return result, nil
 }

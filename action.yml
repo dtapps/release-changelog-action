@@ -41,7 +41,7 @@ inputs:
     required: false
     default: ''
   build_time:
-    description: '构建时间；默认使用当前本地时区，无法获取时回退 UTC'
+    description: '构建时间；支持 RFC3339、YYYY-MM-DD HH:mm:ss、YYYY-MM-DD，Release 正文统一输出 YYYY-MM-DD HH:mm:ss；默认使用当前本地时区，无法获取时回退 UTC'
     required: false
     default: ''
   artifact_dir:

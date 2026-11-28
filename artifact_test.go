@@ -121,6 +121,7 @@ func TestFormatSize(t *testing.T) {
 }
 
 func TestBuildRelease(t *testing.T) {
+	t.Setenv("TZ", "UTC")
 	dir := t.TempDir()
 	writeArtifact(t, dir, "App-linux-amd64.tar.gz", strings.Repeat("x", 2048))
 	writeArtifact(t, dir, "App-windows-amd64.exe.zip", "x")
@@ -132,7 +133,7 @@ func TestBuildRelease(t *testing.T) {
 		repoURL: "https://github.com/dtapps/app", commitURL: "https://github.com/dtapps/app/commit",
 		downloadBase: "https://github.com/dtapps/app/releases/download/v1.1.0-rc.1",
 		stableURL:    "https://github.com/dtapps/app/releases", artifactLayout: "single", changelogLimit: 50,
-		buildTime: "2026-11-28 00:00:00 UTC",
+		buildTime: "2026-11-28T00:00:00Z",
 	}
 	result, err := buildRelease(repo, version, cfg)
 	if err != nil {
@@ -147,7 +148,7 @@ func TestBuildRelease(t *testing.T) {
 	}
 	for _, want := range []string{
 		"## ⚠️ 预发布版本", "| 版本号 | v1.1.0-rc.1 |", "| 提交 | [aaaaaaa](",
-		"| Linux | x86_64 | [App-linux-amd64.tar.gz]", "2K", "Windows（PowerShell）",
+		"| 构建时间 | 2026-11-28 00:00:00 |", "| Linux | x86_64 | [App-linux-amd64.tar.gz]", "2K", "Windows（PowerShell）",
 		"Get-FileHash .\\App-windows-amd64.exe.zip -Algorithm SHA256", "## 校验", "## 更新内容", "feat: 新功能",
 	} {
 		if !strings.Contains(body, want) {
@@ -159,19 +160,66 @@ func TestBuildRelease(t *testing.T) {
 	}
 }
 
+func TestBuildReleaseFormatsProvidedBuildTime(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		timezone string
+		input    string
+		want     string
+		wantErr  bool
+	}{
+		{name: "RFC3339 UTC", timezone: "UTC", input: "2026-11-28T05:11:46Z", want: "2026-11-28 05:11:46"},
+		{name: "RFC3339 to local", timezone: "Asia/Shanghai", input: "2026-11-28T05:11:46Z", want: "2026-11-28 13:11:46"},
+		{name: "date time", timezone: "Asia/Shanghai", input: "2026-11-28 05:11:46", want: "2026-11-28 05:11:46"},
+		{name: "date only", timezone: "UTC", input: "2026-11-28", want: "2026-11-28 00:00:00"},
+		{name: "invalid", timezone: "UTC", input: "not-a-time", wantErr: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Setenv("TZ", tc.timezone)
+			dir := t.TempDir()
+			writeArtifact(t, dir, "App-linux-amd64.tar.gz", "x")
+			version, _ := parseVersion("v1.0.0")
+			cfg := settings{
+				workspace: dir, outFile: filepath.Join(dir, "release_body.md"), artifactDir: dir,
+				artifactLayout: "single", changelogLimit: 50, buildTime: tc.input,
+			}
+			repo := &fakeRepository{commits: []commit{{SHA: strings.Repeat("a", 40), Short: "aaaaaaa", Subject: "feat: test", Author: "dtapps"}}}
+			result, err := buildRelease(repo, version, cfg)
+			if tc.wantErr {
+				if err == nil {
+					t.Fatal("buildRelease() should reject invalid build time")
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			if result.BuildTime != tc.want {
+				t.Fatalf("BuildTime = %q, want %q", result.BuildTime, tc.want)
+			}
+			body, err := renderRelease(result)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if want := "| 构建时间 | " + tc.want + " |"; !strings.Contains(body, want) {
+				t.Fatalf("body missing %q:\n%s", want, body)
+			}
+		})
+	}
+}
+
 func TestBuildReleaseDefaultBuildTimeUsesLocalTimezone(t *testing.T) {
 	location, err := time.LoadLocation("Asia/Shanghai")
 	if err != nil {
 		t.Fatal(err)
 	}
 	for _, tc := range []struct {
-		name       string
-		timezone   string
-		wantSuffix string
-		wantOffset int
+		name     string
+		timezone string
+		location *time.Location
 	}{
-		{name: "local timezone", timezone: "Asia/Shanghai", wantSuffix: "+08:00", wantOffset: 8 * 60 * 60},
-		{name: "UTC fallback", timezone: "Invalid/Timezone", wantSuffix: "Z", wantOffset: 0},
+		{name: "local timezone", timezone: "Asia/Shanghai", location: location},
+		{name: "UTC fallback", timezone: "Invalid/Timezone", location: time.UTC},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Setenv("TZ", tc.timezone)
@@ -182,20 +230,18 @@ func TestBuildReleaseDefaultBuildTimeUsesLocalTimezone(t *testing.T) {
 				workspace: dir, outFile: filepath.Join(dir, "release_body.md"), artifactDir: dir,
 				artifactLayout: "single", changelogLimit: 50,
 			}
+			before := time.Now().In(tc.location)
 			result, err := buildRelease(&fakeRepository{}, version, cfg)
 			if err != nil {
 				t.Fatal(err)
 			}
-			if !strings.HasSuffix(result.BuildTime, tc.wantSuffix) {
-				t.Fatalf("BuildTime = %q, want suffix %q", result.BuildTime, tc.wantSuffix)
+			after := time.Now().In(tc.location)
+			parsed, err := time.ParseInLocation(time.DateTime, result.BuildTime, tc.location)
+			if err != nil {
+				t.Fatalf("BuildTime = %q, want %s format: %v", result.BuildTime, time.DateTime, err)
 			}
-			parsed, ok := parseCreatedAt(result.BuildTime, location)
-			if !ok {
-				t.Fatalf("parseCreatedAt(%q) failed", result.BuildTime)
-			}
-			_, offset := parsed.Zone()
-			if offset != tc.wantOffset {
-				t.Fatalf("offset = %d, want %d", offset, tc.wantOffset)
+			if parsed.Before(before.Add(-time.Second)) || parsed.After(after.Add(time.Second)) {
+				t.Fatalf("BuildTime = %q, want current time in %s", result.BuildTime, tc.location)
 			}
 		})
 	}
