@@ -206,8 +206,11 @@ func writeResult(result generateResult, stdout io.Writer) error {
 	if !strings.HasSuffix(body, "\n") {
 		body += "\n"
 	}
-	if err := os.WriteFile(result.OutFile, []byte(body), 0o600); err != nil {
+	if err := os.WriteFile(result.OutFile, []byte(body), 0o644); err != nil { // #nosec G306 -- 正文需供后续 GitHub Actions 步骤读取。
 		return fmt.Errorf("写入正文失败: %w", err)
+	}
+	if err := os.Chmod(result.OutFile, 0o644); err != nil { // #nosec G302 -- 正文需供后续 GitHub Actions 步骤读取。
+		return fmt.Errorf("调整正文文件权限失败: %w", err)
 	}
 	if _, err := io.WriteString(stdout, body); err != nil {
 		return fmt.Errorf("输出正文失败: %w", err)

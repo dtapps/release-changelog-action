@@ -155,6 +155,9 @@ func TestWriteResultAndOutputs(t *testing.T) {
 	version, _ := parseVersion("v1.2.3")
 	dir := t.TempDir()
 	result := generateResult{Version: version, OutFile: filepath.Join(dir, "body.md"), Changelog: "首次发布", ChangelogOnly: true, BuildTime: "2026-11-28 00:00:00 UTC"}
+	if err := os.WriteFile(result.OutFile, []byte("old"), 0o600); err != nil {
+		t.Fatal(err)
+	}
 	var stdout bytes.Buffer
 	if err := writeResult(result, &stdout); err != nil {
 		t.Fatal(err)
@@ -165,6 +168,13 @@ func TestWriteResultAndOutputs(t *testing.T) {
 	}
 	if string(body) != "首次发布\n" || !strings.HasPrefix(stdout.String(), "首次发布\n") {
 		t.Fatalf("body = %q, stdout = %q", body, stdout.String())
+	}
+	info, err := os.Stat(result.OutFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if info.Mode().Perm()&0o044 != 0o044 {
+		t.Fatalf("body file mode = %o, want group/other readable", info.Mode().Perm())
 	}
 	outputPath := filepath.Join(dir, "github-output")
 	t.Setenv("GITHUB_OUTPUT", outputPath)
