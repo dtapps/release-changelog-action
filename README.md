@@ -122,16 +122,16 @@ GitHub Actions 会将 `with` 参数转换为 `INPUT_*` 环境变量。布尔值�
 
 通过 `${{ steps.<step-id>.outputs.<output-name> }}` 读取。
 
-| 输出             | 模式      | 说明                                               |
-|------------------|-----------|----------------------------------------------------|
-| `body_file`      | 全部      | 生成的 Markdown 文件路径                           |
-| `previous_tag`   | 全部      | 用于生成更新内容的上一个 Tag；首次发布时为空       |
-| `commit_count`   | 全部      | 上个 Tag 到当前提交之间的提交数                    |
-| `artifact_count` | 全部      | Release 模式识别的产物数量；`changelog` 模式为 `0` |
-| `build_time`     | `release` | 构建时间                                           |
-| `build_date`     | `release` | 按运行时区转换后的构建日期，格式为 `YYYY-MM-DD`    |
+| 输出             | 模式      | 说明                                                               |
+|------------------|-----------|--------------------------------------------------------------------|
+| `body_file`      | 全部      | 生成的 Markdown 文件路径；工作区内为相对 `GITHUB_WORKSPACE` 的路径 |
+| `previous_tag`   | 全部      | 用于生成更新内容的上一个 Tag；首次发布时为空                       |
+| `commit_count`   | 全部      | 上个 Tag 到当前提交之间的提交数                                    |
+| `artifact_count` | 全部      | Release 模式识别的产物数量；`changelog` 模式为 `0`                 |
+| `build_time`     | `release` | 构建时间                                                           |
+| `build_date`     | `release` | 按运行时区转换后的构建日期，格式为 `YYYY-MM-DD`                    |
 
-输出通过 `GITHUB_OUTPUT` 写入，不使用已弃用的 `set-output` 命令。
+输出通过 `GITHUB_OUTPUT` 写入，不使用已弃用的 `set-output` 命令。`body_file` 在工作区内返回相对路径，可直接传给 `softprops/action-gh-release` 的 `body_path`，不要使用 Docker 容器内的 `/github/workspace/...` 绝对路径。
 
 ## 版本与更新内容规则
 

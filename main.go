@@ -69,8 +69,9 @@ func run(stdout, stderr io.Writer) error {
 	if err := writeResult(result, stdout); err != nil {
 		return err
 	}
+	outputWorkspace := getEnv("GITHUB_WORKSPACE", cfg.workspace)
 	outputs := map[string]string{
-		"body_file":      result.OutFile,
+		"body_file":      bodyFileOutput(outputWorkspace, result.OutFile),
 		"previous_tag":   result.PreviousTag,
 		"commit_count":   strconv.Itoa(result.CommitCount),
 		"artifact_count": strconv.Itoa(result.ArtifactCount),
@@ -254,6 +255,14 @@ func resolveWorkspacePath(workspace, value string) string {
 		return filepath.Clean(value)
 	}
 	return filepath.Join(workspace, value)
+}
+
+func bodyFileOutput(workspace, outFile string) string {
+	relative, err := filepath.Rel(workspace, outFile)
+	if err != nil || !filepath.IsLocal(relative) || relative == "." {
+		return outFile
+	}
+	return filepath.ToSlash(relative)
 }
 
 func githubRepositoryURL() string {

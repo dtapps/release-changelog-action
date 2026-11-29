@@ -67,7 +67,7 @@ inputs:
 
 outputs:
   body_file:
-    description: '生成的 Markdown 文件路径'
+    description: '生成的 Markdown 文件路径；工作区内返回相对 GITHUB_WORKSPACE 的路径，可直接传给后续步骤'
   previous_tag:
     description: '上一个基准 Tag；首次发布时为空'
   commit_count:

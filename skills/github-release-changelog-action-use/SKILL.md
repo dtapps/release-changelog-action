@@ -80,14 +80,16 @@ GitHub Actions 会将 `with` 参数注入为 `INPUT_*` 环境变量。布尔值�
 
 通过 `${{ steps.<step-id>.outputs.<output-name> }}` 读取。
 
-| 输出             | 模式      | 说明                                      |
-|------------------|-----------|-------------------------------------------|
-| `body_file`      | 全部      | 生成的 Markdown 文件路径                  |
-| `previous_tag`   | 全部      | 上一个基准 Tag；首次发布时为空            |
-| `commit_count`   | 全部      | 基准 Tag 到当前提交之间的提交数           |
-| `artifact_count` | 全部      | 识别的产物数量；`changelog` 模式为 `0`    |
-| `build_time`     | `release` | 构建时间                                  |
-| `build_date`     | `release` | 运行时区下的构建日期，格式为 `YYYY-MM-DD` |
+| 输出             | 模式      | 说明                                                               |
+|------------------|-----------|--------------------------------------------------------------------|
+| `body_file`      | 全部      | 生成的 Markdown 文件路径；工作区内为相对 `GITHUB_WORKSPACE` 的路径 |
+| `previous_tag`   | 全部      | 上一个基准 Tag；首次发布时为空                                     |
+| `commit_count`   | 全部      | 基准 Tag 到当前提交之间的提交数                                    |
+| `artifact_count` | 全部      | 识别的产物数量；`changelog` 模式为 `0`                             |
+| `build_time`     | `release` | 构建时间                                                           |
+| `build_date`     | `release` | 运行时区下的构建日期，格式为 `YYYY-MM-DD`                          |
+
+`body_file` 在工作区内返回相对路径，可直接传给 `softprops/action-gh-release` 的 `body_path`；不要使用 Docker 容器内的 `/github/workspace/...` 绝对路径。
 
 ## 配置示例
 

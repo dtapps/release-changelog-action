@@ -190,6 +190,25 @@ func TestWriteResultAndOutputs(t *testing.T) {
 	}
 }
 
+func TestBodyFileOutputUsesWorkspaceRelativePath(t *testing.T) {
+	workspace := filepath.Join(string(filepath.Separator), "github", "workspace")
+	for _, tc := range []struct {
+		name    string
+		outFile string
+		want    string
+	}{
+		{name: "default", outFile: filepath.Join(workspace, "release_body.md"), want: "release_body.md"},
+		{name: "nested", outFile: filepath.Join(workspace, "dist", "release_body.md"), want: "dist/release_body.md"},
+		{name: "outside workspace", outFile: filepath.Join(string(filepath.Separator), "tmp", "release_body.md"), want: filepath.Join(string(filepath.Separator), "tmp", "release_body.md")},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := bodyFileOutput(workspace, tc.outFile); got != tc.want {
+				t.Fatalf("bodyFileOutput() = %q, want %q", got, tc.want)
+			}
+		})
+	}
+}
+
 func TestWriteOutputsRejectsNewline(t *testing.T) {
 	clearInputEnv(t)
 	t.Setenv("GITHUB_OUTPUT", filepath.Join(t.TempDir(), "github-output"))
