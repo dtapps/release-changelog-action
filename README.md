@@ -131,7 +131,21 @@ GitHub Actions 会将 `with` 参数转换为 `INPUT_*` 环境变量。布尔值�
 | `build_time`     | `release` | 构建时间                                                           |
 | `build_date`     | `release` | 按运行时区转换后的构建日期，格式为 `YYYY-MM-DD`                    |
 
-输出通过 `GITHUB_OUTPUT` 写入，不使用已弃用的 `set-output` 命令。`body_file` 在工作区内返回相对路径，可直接传给 `softprops/action-gh-release` 的 `body_path`，不要使用 Docker 容器内的 `/github/workspace/...` 绝对路径。
+### `body_file` 路径
+
+`body_file` 返回的是 Runner 工作区内的**相对路径**（使用 `/` 分隔），默认值为 `release_body.md`，即仓库根目录下的 `release_body.md`。设置 `out_file: dist/release_body.md` 时，`body_file` 为 `dist/release_body.md`。
+
+正确用法：直接把步骤输出传给后续步骤，不要手动拼接路径。
+
+```yaml
+- uses: softprops/action-gh-release@v2
+  with:
+    body_path: ${{ steps.release.outputs.body_file }}
+```
+
+错误用法：`/github/workspace/release_body.md`。这是 Docker Action 容器内的绝对路径，Runner 上的后续步骤无法访问；也不要把 `body_file` 当成容器路径去读取。
+
+输出通过 `GITHUB_OUTPUT` 写入，不使用已弃用的 `set-output` 命令。
 
 ## 版本与更新内容规则
 
