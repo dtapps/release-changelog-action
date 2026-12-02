@@ -32,9 +32,9 @@ func buildRelease(repo repository, version Version, cfg settings) (generateResul
 	}
 	location := localLocation()
 	if cfg.buildTime == "" {
-		result.BuildTime = time.Now().In(location).Format(time.DateTime)
+		result.BuildTime = formatBuildTime(time.Now(), location)
 	} else if parsed, ok := parseCreatedAt(cfg.buildTime, location); ok {
-		result.BuildTime = parsed.In(location).Format(time.DateTime)
+		result.BuildTime = formatBuildTime(parsed, location)
 	} else {
 		return result, fmt.Errorf("INPUT_BUILD_TIME 无法解析，当前值: %q", cfg.buildTime)
 	}

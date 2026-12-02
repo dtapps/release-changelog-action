@@ -148,7 +148,7 @@ func TestBuildRelease(t *testing.T) {
 	}
 	for _, want := range []string{
 		"## ⚠️ 预发布版本", "| 版本号 | v1.1.0-rc.1 |", "| 提交 | [aaaaaaa](",
-		"| 构建时间 | 2026-11-28 00:00:00 |", "| Linux | x86_64 | [App-linux-amd64.tar.gz]", "2K", "Windows（PowerShell）",
+		"| 构建时间 | 2026-11-28 00:00:00 +00:00 (UTC) |", "| Linux | x86_64 | [App-linux-amd64.tar.gz]", "2K", "Windows（PowerShell）",
 		"Get-FileHash .\\App-windows-amd64.exe.zip -Algorithm SHA256", "## 校验", "## 更新内容", "feat: 新功能",
 	} {
 		if !strings.Contains(body, want) {
@@ -168,10 +168,10 @@ func TestBuildReleaseFormatsProvidedBuildTime(t *testing.T) {
 		want     string
 		wantErr  bool
 	}{
-		{name: "RFC3339 UTC", timezone: "UTC", input: "2026-11-28T05:11:46Z", want: "2026-11-28 05:11:46"},
-		{name: "RFC3339 to local", timezone: "Asia/Shanghai", input: "2026-11-28T05:11:46Z", want: "2026-11-28 13:11:46"},
-		{name: "date time", timezone: "Asia/Shanghai", input: "2026-11-28 05:11:46", want: "2026-11-28 05:11:46"},
-		{name: "date only", timezone: "UTC", input: "2026-11-28", want: "2026-11-28 00:00:00"},
+		{name: "RFC3339 UTC", timezone: "UTC", input: "2026-11-28T05:11:46Z", want: "2026-11-28 05:11:46 +00:00 (UTC)"},
+		{name: "RFC3339 to local", timezone: "Asia/Shanghai", input: "2026-11-28T05:11:46Z", want: "2026-11-28 13:11:46 +08:00 (Asia/Shanghai)"},
+		{name: "date time", timezone: "Asia/Shanghai", input: "2026-11-28 05:11:46", want: "2026-11-28 05:11:46 +08:00 (Asia/Shanghai)"},
+		{name: "date only", timezone: "UTC", input: "2026-11-28", want: "2026-11-28 00:00:00 +00:00 (UTC)"},
 		{name: "invalid", timezone: "UTC", input: "not-a-time", wantErr: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -236,9 +236,16 @@ func TestBuildReleaseDefaultBuildTimeUsesLocalTimezone(t *testing.T) {
 				t.Fatal(err)
 			}
 			after := time.Now().In(tc.location)
-			parsed, err := time.ParseInLocation(time.DateTime, result.BuildTime, tc.location)
+			value, zone, found := strings.Cut(result.BuildTime, " (")
+			if !found || !strings.HasSuffix(zone, ")") {
+				t.Fatalf("BuildTime = %q, want timezone suffix", result.BuildTime)
+			}
+			if got, want := strings.TrimSuffix(zone, ")"), tc.location.String(); got != want {
+				t.Fatalf("BuildTime zone = %q, want %q", got, want)
+			}
+			parsed, err := time.Parse(buildTimeLayout, value)
 			if err != nil {
-				t.Fatalf("BuildTime = %q, want %s format: %v", result.BuildTime, time.DateTime, err)
+				t.Fatalf("BuildTime = %q, want %s format: %v", result.BuildTime, buildTimeLayout, err)
 			}
 			if parsed.Before(before.Add(-time.Second)) || parsed.After(after.Add(time.Second)) {
 				t.Fatalf("BuildTime = %q, want current time in %s", result.BuildTime, tc.location)
@@ -250,7 +257,7 @@ func TestBuildReleaseDefaultBuildTimeUsesLocalTimezone(t *testing.T) {
 func TestRenderReleaseTripletAndNoChecksums(t *testing.T) {
 	version, _ := parseVersion("v1.0.0")
 	result := generateResult{
-		Version: version, Changelog: "首次发布", BuildTime: "2026-11-28 00:00:00 UTC",
+		Version: version, Changelog: "首次发布", BuildTime: "2026-11-28 00:00:00 +00:00 (UTC)",
 		ArtifactLayout: "triplet", DownloadBase: "https://example.com/dl", ArtifactCount: 1,
 		Artifacts: []artifact{{Name: "backend-linux-amd64.tar.gz", Platform: "Linux", Arch: "x86_64", Component: "backend", Ext: ".tar.gz", App: "backend"}},
 	}

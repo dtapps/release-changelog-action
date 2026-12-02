@@ -56,23 +56,23 @@ steps:
 
 GitHub Actions 会将 `with` 参数注入为 `INPUT_*` 环境变量。布尔值使用 `true` / `false`。
 
-| 参数              | 类型    | 默认值                                   | 说明                                                                                            |
-|-------------------|---------|------------------------------------------|-------------------------------------------------------------------------------------------------|
-| `mode`            | string  | 无，必填                                 | `changelog` / `release`                                                                         |
-| `version`         | string  | 无，必填                                 | 具体版本号，例如 `v1.2.3` 或 `1.2.3-rc.1`                                                       |
-| `workspace`       | string  | `GITHUB_WORKSPACE`                       | Git 仓库目录                                                                                    |
-| `out_file`        | string  | `release_body.md`                        | 正文输出文件，相对路径基于 `workspace`                                                          |
-| `repo_url`        | string  | `GITHUB_SERVER_URL/GITHUB_REPOSITORY`    | 仓库页面地址                                                                                    |
-| `download_base`   | string  | `{repo_url}/releases/download/{version}` | 附件下载地址前缀                                                                                |
-| `stable_url`      | string  | `{repo_url}/releases`                    | 最新正式版页面地址                                                                              |
-| `commit_url`      | string  | `{repo_url}/commit`                      | 提交详情页地址前缀                                                                              |
-| `commit`          | string  | `GITHUB_SHA`                             | 40 位小写十六进制提交 SHA                                                                       |
-| `build_time`      | string  | 当前本地时区；无法获取时 UTC             | 构建时间；支持 RFC3339、`YYYY-MM-DD HH:mm:ss`、`YYYY-MM-DD`，正文统一输出 `YYYY-MM-DD HH:mm:ss` |
-| `artifact_dir`    | string  | `dist`                                   | 发布产物目录                                                                                    |
-| `artifact_layout` | string  | `single`                                 | `single` / `triplet`                                                                            |
-| `changelog_limit` | integer | `50`                                     | 每个分组最多展示的提交数，`0` 表示不展示具体条目                                                |
-| `fetch_tags`      | boolean | `true`                                   | 是否尽力拉取远端 Tag                                                                            |
-| `fetch_history`   | boolean | `true`                                   | 浅克隆时是否尽力补全历史                                                                        |
+| 参数              | 类型    | 默认值                                   | 说明                                                                                                            |
+|-------------------|---------|------------------------------------------|-----------------------------------------------------------------------------------------------------------------|
+| `mode`            | string  | 无，必填                                 | `changelog` / `release`                                                                                         |
+| `version`         | string  | 无，必填                                 | 具体版本号，例如 `v1.2.3` 或 `1.2.3-rc.1`                                                                       |
+| `workspace`       | string  | `GITHUB_WORKSPACE`                       | Git 仓库目录                                                                                                    |
+| `out_file`        | string  | `release_body.md`                        | 正文输出文件，相对路径基于 `workspace`                                                                          |
+| `repo_url`        | string  | `GITHUB_SERVER_URL/GITHUB_REPOSITORY`    | 仓库页面地址                                                                                                    |
+| `download_base`   | string  | `{repo_url}/releases/download/{version}` | 附件下载地址前缀                                                                                                |
+| `stable_url`      | string  | `{repo_url}/releases`                    | 最新正式版页面地址                                                                                              |
+| `commit_url`      | string  | `{repo_url}/commit`                      | 提交详情页地址前缀                                                                                              |
+| `commit`          | string  | `GITHUB_SHA`                             | 40 位小写十六进制提交 SHA                                                                                       |
+| `build_time`      | string  | 当前本地时区；无法获取时 UTC             | 构建时间；支持 RFC3339、`YYYY-MM-DD HH:mm:ss`、`YYYY-MM-DD`，正文统一输出 `YYYY-MM-DD HH:mm:ss ±HH:MM (时区名)` |
+| `artifact_dir`    | string  | `dist`                                   | 发布产物目录                                                                                                    |
+| `artifact_layout` | string  | `single`                                 | `single` / `triplet`                                                                                            |
+| `changelog_limit` | integer | `50`                                     | 每个分组最多展示的提交数，`0` 表示不展示具体条目                                                                |
+| `fetch_tags`      | boolean | `true`                                   | 是否尽力拉取远端 Tag                                                                                            |
+| `fetch_history`   | boolean | `true`                                   | 浅克隆时是否尽力补全历史                                                                                        |
 
 `repo_url` 默认从 GitHub 环境变量生成，兼容 GitHub.com 和 GitHub Enterprise。离线渲染 Release 正文时，可不设置 `repo_url`，但必须同时提供 `download_base` 和 `commit_url`。
 
@@ -80,14 +80,16 @@ GitHub Actions 会将 `with` 参数注入为 `INPUT_*` 环境变量。布尔值�
 
 通过 `${{ steps.<step-id>.outputs.<output-name> }}` 读取。
 
-| 输出             | 模式      | 说明                                                               |
-|------------------|-----------|--------------------------------------------------------------------|
-| `body_file`      | 全部      | 生成的 Markdown 文件路径；工作区内为相对 `GITHUB_WORKSPACE` 的路径 |
-| `previous_tag`   | 全部      | 上一个基准 Tag；首次发布时为空                                     |
-| `commit_count`   | 全部      | 基准 Tag 到当前提交之间的提交数                                    |
-| `artifact_count` | 全部      | 识别的产物数量；`changelog` 模式为 `0`                             |
-| `build_time`     | `release` | 构建时间                                                           |
-| `build_date`     | `release` | 运行时区下的构建日期，格式为 `YYYY-MM-DD`                          |
+| 输出             | 模式      | 说明                                                                |
+|------------------|-----------|---------------------------------------------------------------------|
+| `body_file`      | 全部      | 生成的 Markdown 文件路径；工作区内为相对 `GITHUB_WORKSPACE` 的路径  |
+| `previous_tag`   | 全部      | 上一个基准 Tag；首次发布时为空                                      |
+| `commit_count`   | 全部      | 基准 Tag 到当前提交之间的提交数                                     |
+| `artifact_count` | 全部      | 识别的产物数量；`changelog` 模式为 `0`                              |
+| `build_time`     | `release` | 带时区的构建时间，例如 `2026-11-28 13:11:46 +08:00 (Asia/Shanghai)` |
+| `build_date`     | `release` | 运行时区下的构建日期，格式为 `YYYY-MM-DD`                           |
+
+正文中的 `构建时间` 与 `build_time` 输出使用同一格式：`YYYY-MM-DD HH:mm:ss ±HH:MM (时区名)`，其中 `±HH:MM` 是相对 UTC 的偏移；UTC 会显示为 `+00:00 (UTC)`。
 
 ### `body_file` 路径
 

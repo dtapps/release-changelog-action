@@ -44,6 +44,14 @@ func parseCreatedAt(value string, location *time.Location) (time.Time, bool) {
 	return time.Time{}, false
 }
 
+// buildTimeLayout 是 Release 正文内构建时间的固定格式，始终包含数值时区偏移。
+const buildTimeLayout = "2006-01-02 15:04:05 -07:00"
+
+// formatBuildTime 将时间转换为指定时区，并输出数值偏移和时区名。
+func formatBuildTime(value time.Time, location *time.Location) string {
+	return fmt.Sprintf("%s (%s)", value.In(location).Format(buildTimeLayout), location)
+}
+
 // displayTime 将时间转换为指定时区并格式化为日期。
 func displayTime(value string, location *time.Location) string {
 	if parsed, ok := parseCreatedAt(value, location); ok {

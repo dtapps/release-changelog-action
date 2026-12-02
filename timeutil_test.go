@@ -24,6 +24,21 @@ func TestLocalLocationUsesTimezoneOrFallsBackToUTC(t *testing.T) {
 	}
 }
 
+func TestFormatBuildTimeIncludesTimezone(t *testing.T) {
+	location, err := time.LoadLocation("Asia/Shanghai")
+	if err != nil {
+		t.Fatal(err)
+	}
+	value := time.Date(2026, time.November, 28, 5, 11, 46, 0, time.UTC)
+
+	if got, want := formatBuildTime(value, location), "2026-11-28 13:11:46 +08:00 (Asia/Shanghai)"; got != want {
+		t.Fatalf("formatBuildTime() = %q, want %q", got, want)
+	}
+	if got, want := formatBuildTime(value, time.UTC), "2026-11-28 05:11:46 +00:00 (UTC)"; got != want {
+		t.Fatalf("formatBuildTime() = %q, want %q", got, want)
+	}
+}
+
 func TestDisplayTimeUsesLocalTimezone(t *testing.T) {
 	location, err := time.LoadLocation("Asia/Shanghai")
 	if err != nil {
@@ -34,6 +49,9 @@ func TestDisplayTimeUsesLocalTimezone(t *testing.T) {
 	}
 	if got := displayTime("2024-01-01", location); got != "2024-01-01" {
 		t.Fatalf("displayTime() = %q, want 2024-01-01", got)
+	}
+	if got := displayTime("2026-11-28 13:11:46 +08:00 (Asia/Shanghai)", time.UTC); got != "2026-11-28" {
+		t.Fatalf("displayTime() = %q, want 2026-11-28", got)
 	}
 }
 
