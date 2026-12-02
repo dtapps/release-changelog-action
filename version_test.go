@@ -13,6 +13,8 @@ func TestParseVersion(t *testing.T) {
 		{"V1.2.3", "v1.2.3", "stable", false},
 		{"v1.2.3-rc.10", "v1.2.3-rc.10", "rc", true},
 		{"v1.2.3-nightly.20261128", "v1.2.3-nightly.20261128", "nightly", true},
+		{"20261202164234", "v20261202164234", "stable", false},
+		{"V20261202164234", "v20261202164234", "stable", false},
 	} {
 		t.Run(tc.input, func(t *testing.T) {
 			got, err := parseVersion(tc.input)
@@ -24,7 +26,7 @@ func TestParseVersion(t *testing.T) {
 			}
 		})
 	}
-	for _, input := range []string{"", "nightly", "v1.2", "v1.2.3-rc1", "v1.2.3;rm"} {
+	for _, input := range []string{"", "nightly", "v1.2", "v1.2.3-rc1", "v1.2.3;rm", "v2026120216423", "v202612021642345"} {
 		if _, err := parseVersion(input); err == nil {
 			t.Errorf("parseVersion(%q) should fail", input)
 		}
@@ -83,6 +85,22 @@ func TestPreviousTagChannels(t *testing.T) {
 	}
 }
 
+func TestPreviousTagTimestampVersion(t *testing.T) {
+	current, _ := parseVersion("v20261202164234")
+	got, err := previousTag(current, []string{"v20261201120000", "v20261202100000", "v20261203000000"})
+	if err != nil || got != "v20261202100000" {
+		t.Fatalf("previousTag() = %q, %v; want v20261202100000", got, err)
+	}
+}
+
+func TestPreviousTagTimestampFallsBackToStableSemver(t *testing.T) {
+	current, _ := parseVersion("v20261202164234")
+	got, err := previousTag(current, []string{"v1.2.2", "v1.10.0", "v1.9.9"})
+	if err != nil || got != "v1.10.0" {
+		t.Fatalf("previousTag() = %q, %v; want v1.10.0", got, err)
+	}
+}
+
 func TestPreviousTagErrorsWhenNoOlderBase(t *testing.T) {
 	current, _ := parseVersion("v2.0.0-rc.1")
 	if _, err := previousTag(current, []string{"v2.0.0", "v3.0.0"}); err == nil {
@@ -101,6 +119,8 @@ func TestCompareVersions(t *testing.T) {
 		{"v1.2.3", "v1.2.3-rc.10", 1},
 		{"v1.2.3-beta.1", "v1.2.3-rc.1", -1},
 		{"v1.10.0", "v1.9.9", 1},
+		{"v20261202164234", "v20261202100000", 1},
+		{"v20261202164234", "v1.2.3", 1},
 	} {
 		a, _ := parseVersion(tc.a)
 		b, _ := parseVersion(tc.b)

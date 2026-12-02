@@ -16,17 +16,34 @@ type Version struct {
 }
 
 var (
-	versionPattern = regexp.MustCompile(`^[vV]?([0-9]+)\.([0-9]+)\.([0-9]+)(?:-(rc|beta|alpha|nightly)(?:\.([0-9]+))?)?$`)
-	tagPattern     = regexp.MustCompile(`^v([0-9]+)\.([0-9]+)\.([0-9]+)(?:-(rc|beta|alpha|nightly)(?:\.([0-9]+))?)?$`)
-	commitPattern  = regexp.MustCompile(`^[0-9a-f]{40}$`)
+	versionPattern          = regexp.MustCompile(`^[vV]?([0-9]+)\.([0-9]+)\.([0-9]+)(?:-(rc|beta|alpha|nightly)(?:\.([0-9]+))?)?$`)
+	tagPattern              = regexp.MustCompile(`^v([0-9]+)\.([0-9]+)\.([0-9]+)(?:-(rc|beta|alpha|nightly)(?:\.([0-9]+))?)?$`)
+	timestampVersionPattern = regexp.MustCompile(`^[vV]?([0-9]{14})$`)
+	timestampTagPattern     = regexp.MustCompile(`^v([0-9]{14})$`)
+	commitPattern           = regexp.MustCompile(`^[0-9a-f]{40}$`)
 )
 
-func parseVersion(input string) (Version, error) {
-	match := versionPattern.FindStringSubmatch(strings.TrimSpace(input))
-	if match == nil {
-		return Version{}, fmt.Errorf("INPUT_VERSION 必须是 vX.Y.Z / vX.Y.Z-rc.N / -beta.N / -alpha.N / -nightly.YYYYMMDD，当前值: %q", input)
+// timestampVersion 将 vYYYYMMDDHHmmss 按正式版处理，并按 14 位时间戳数值参与排序。
+func timestampVersion(tag, digits string) Version {
+	value, _ := new(big.Int).SetString(digits, 10)
+	return Version{
+		Tag:       tag,
+		Core:      [3]*big.Int{value, new(big.Int), new(big.Int)},
+		Channel:   "stable",
+		PreNumber: new(big.Int),
 	}
-	version := Version{Tag: "v" + strings.TrimPrefix(strings.TrimPrefix(strings.TrimSpace(input), "v"), "V"), Channel: "stable", PreNumber: new(big.Int)}
+}
+
+func parseVersion(input string) (Version, error) {
+	trimmed := strings.TrimSpace(input)
+	match := versionPattern.FindStringSubmatch(trimmed)
+	if match == nil {
+		if timestamp := timestampVersionPattern.FindStringSubmatch(trimmed); timestamp != nil {
+			return timestampVersion("v"+timestamp[1], timestamp[1]), nil
+		}
+		return Version{}, fmt.Errorf("INPUT_VERSION 必须是 vX.Y.Z / vX.Y.Z-rc.N / -beta.N / -alpha.N / -nightly.YYYYMMDD / vYYYYMMDDHHmmss，当前值: %q", input)
+	}
+	version := Version{Tag: "v" + strings.TrimPrefix(strings.TrimPrefix(trimmed, "v"), "V"), Channel: "stable", PreNumber: new(big.Int)}
 	for i := range version.Core {
 		version.Core[i], _ = new(big.Int).SetString(match[i+1], 10)
 	}
@@ -43,6 +60,9 @@ func parseVersion(input string) (Version, error) {
 func parseTag(tag string) (Version, bool) {
 	match := tagPattern.FindStringSubmatch(tag)
 	if match == nil {
+		if timestamp := timestampTagPattern.FindStringSubmatch(tag); timestamp != nil {
+			return timestampVersion(tag, timestamp[1]), true
+		}
 		return Version{}, false
 	}
 	version := Version{Tag: tag, Channel: "stable", PreNumber: new(big.Int)}

@@ -10,7 +10,7 @@ inputs:
     description: '运行模式：changelog / release'
     required: true
   version:
-    description: '待生成内容的版本号，例如 v1.2.3 或 v1.2.3-rc.1'
+    description: '待生成内容的版本号，例如 v1.2.3、v1.2.3-rc.1 或 v20261202164234'
     required: true
   workspace:
     description: 'Git 仓库目录；默认使用 GITHUB_WORKSPACE'

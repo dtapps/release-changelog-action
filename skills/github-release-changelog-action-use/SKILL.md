@@ -59,7 +59,7 @@ GitHub Actions 会将 `with` 参数注入为 `INPUT_*` 环境变量。布尔值�
 | 参数              | 类型    | 默认值                                   | 说明                                                                                                            |
 |-------------------|---------|------------------------------------------|-----------------------------------------------------------------------------------------------------------------|
 | `mode`            | string  | 无，必填                                 | `changelog` / `release`                                                                                         |
-| `version`         | string  | 无，必填                                 | 具体版本号，例如 `v1.2.3` 或 `1.2.3-rc.1`                                                                       |
+| `version`         | string  | 无，必填                                 | 具体版本号，例如 `v1.2.3`、`1.2.3-rc.1` 或 `v20261202164234`                                                    |
 | `workspace`       | string  | `GITHUB_WORKSPACE`                       | Git 仓库目录                                                                                                    |
 | `out_file`        | string  | `release_body.md`                        | 正文输出文件，相对路径基于 `workspace`                                                                          |
 | `repo_url`        | string  | `GITHUB_SERVER_URL/GITHUB_REPOSITORY`    | 仓库页面地址                                                                                                    |
@@ -167,7 +167,8 @@ GitHub Actions 会将 `with` 参数注入为 `INPUT_*` 环境变量。布尔值�
 ## 版本与产物规则
 
 - 版本号可省略 `v` 前缀，输出统一使用小写 `v`。
-- 支持正式版和 `rc`、`beta`、`alpha`、`nightly` 预发布版本。
+- 支持正式版、`vYYYYMMDDHHmmss` 时间戳版本和 `rc`、`beta`、`alpha`、`nightly` 预发布版本。
+- `vYYYYMMDDHHmmss`（如 `v20261202164234`）按正式版处理，并按 14 位时间戳数值参与基准 Tag 选择；可与历史三段版本共存。
 - `version` 必须是具体版本号，不会自动推导 nightly 日期。
 - 更新内容优先使用同渠道的上一个 Tag，预发布版本可回退到正式版 Tag。
 - `release` 模式支持 `.pkg.tar.zst`、`.exe.zip`、`.tar.gz`、`.AppImage`、`.deb`、`.rpm`、`.apk`、`.ipk`、`.fpk`、`.zip`、`.exe`。
@@ -178,7 +179,7 @@ GitHub Actions 会将 `with` 参数注入为 `INPUT_*` 环境变量。布尔值�
 
 ### 提示版本号非法
 
-检查 `version` 是否为 `vX.Y.Z` 或受支持的预发布版本。不要传入裸 `nightly`，应传入类似 `v1.2.3-nightly.20261128` 的具体版本。
+检查 `version` 是否为 `vX.Y.Z`、`vYYYYMMDDHHmmss` 或受支持的预发布版本。不要传入裸 `nightly`，应传入类似 `v1.2.3-nightly.20261128` 的具体版本；时间戳版本必须是 14 位数字，例如 `v20261202164234`。
 
 ### 提示找不到更早基准
 

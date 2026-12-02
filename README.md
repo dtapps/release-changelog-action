@@ -99,7 +99,7 @@ GitHub Actions 会将 `with` 参数转换为 `INPUT_*` 环境变量。布尔值�
 | 参数              | 类型    | 默认值                                   | 说明                                                                                                            |
 |-------------------|---------|------------------------------------------|-----------------------------------------------------------------------------------------------------------------|
 | `mode`            | string  | 无，必填                                 | `changelog` / `release`                                                                                         |
-| `version`         | string  | 无，必填                                 | 待生成内容的版本号，例如 `v1.2.3`、`1.2.3-rc.1`                                                                 |
+| `version`         | string  | 无，必填                                 | 待生成内容的版本号，例如 `v1.2.3`、`1.2.3-rc.1`、`v20261202164234`                                              |
 | `workspace`       | string  | `GITHUB_WORKSPACE`                       | Git 仓库目录；未设置 GitHub 环境变量时为 `.`                                                                    |
 | `out_file`        | string  | `release_body.md`                        | 正文输出文件，相对路径基于 `workspace`                                                                          |
 | `repo_url`        | string  | `GITHUB_SERVER_URL/GITHUB_REPOSITORY`    | 仓库页面地址                                                                                                    |
@@ -152,7 +152,8 @@ GitHub Actions 会将 `with` 参数转换为 `INPUT_*` 环境变量。布尔值�
 ## 版本与更新内容规则
 
 - 输入可省略 `v` 前缀；输出统一使用小写 `v`。
-- 支持 `vX.Y.Z`、`vX.Y.Z-rc.N`、`vX.Y.Z-beta.N`、`vX.Y.Z-alpha.N` 和 `vX.Y.Z-nightly.YYYYMMDD`。
+- 支持 `vX.Y.Z`、`vX.Y.Z-rc.N`、`vX.Y.Z-beta.N`、`vX.Y.Z-alpha.N`、`vX.Y.Z-nightly.YYYYMMDD` 和 `vYYYYMMDDHHmmss`。
+- `vYYYYMMDDHHmmss`（如 `v20261202164234`）按正式版处理，使用 14 位时间戳数值参与排序；可与历史三段版本共存并回退选择基准。
 - 版本号按数字比较，不使用字符串排序。
 - 优先选择同渠道且版本更早的最大 Tag；预发布版本找不到同渠道基准时回退到正式版。
 - 仓库没有任何可比较 Tag 时输出“首次发布”。
@@ -192,7 +193,7 @@ App-darwin-arm64.zip
 - 建议使用 `actions/checkout@v4` 并设置 `fetch-depth: 0`，以便完整读取 Tag 和提交历史。
 - `fetch_tags: true` 会复用检出仓库的 Git 凭据拉取远端 Tag；离线场景可设置为 `false`。
 - 拉取 Tag 或补全历史失败只告警，继续使用本地数据；需要完整基准时应检查远端访问和本地仓库状态。
-- `version` 必须是具体版本号，不会把 `nightly` 自动推导为日期版本。
+- `version` 必须是具体版本号，不会把 `nightly` 自动推导为日期版本；时间戳版本必须是 14 位数字，例如 `v20261202164234`。
 - `commit` 非法、版本号非法、URL 非法或步骤输出值包含换行时，Action 以非零退出码结束。
 - Action 只生成本地正文文件，不创建 Release、不删除 Tag、不修改远端仓库。
 
