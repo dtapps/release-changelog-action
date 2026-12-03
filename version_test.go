@@ -74,6 +74,9 @@ func TestPreviousTagChannels(t *testing.T) {
 		{"v1.2.3-rc.1", []string{"v1.2.3-rc.2", "v1.2.2"}, "v1.2.2"},
 		{"v1.2.3-beta.2", []string{"v1.2.3-beta.1", "v1.2.3-alpha.9", "v1.2.2"}, "v1.2.3-beta.1"},
 		{"v1.2.3-nightly.20261128", []string{"v1.2.3-nightly.20261127", "v1.2.3-nightly.20261129", "v1.2.2"}, "v1.2.3-nightly.20261127"},
+		{"v2.0.0-rc.1", []string{"v2.0.0-beta.2", "v2.0.0-alpha.1"}, "v2.0.0-beta.2"},
+		{"v2.0.0-rc.1", []string{"v2.0.0-alpha.1", "v1.9.0"}, "v2.0.0-alpha.1"},
+		{"v2.0.0-beta.1", []string{"v2.0.0-alpha.3", "v1.9.0"}, "v2.0.0-alpha.3"},
 	} {
 		t.Run(tc.version, func(t *testing.T) {
 			current, _ := parseVersion(tc.version)

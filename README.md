@@ -155,7 +155,7 @@ GitHub Actions 会将 `with` 参数转换为 `INPUT_*` 环境变量。布尔值�
 - 支持 `vX.Y.Z`、`vX.Y.Z-rc.N`、`vX.Y.Z-beta.N`、`vX.Y.Z-alpha.N`、`vX.Y.Z-nightly.YYYYMMDD` 和 `vYYYYMMDDHHmmss`。
 - `vYYYYMMDDHHmmss`（如 `v20261202164234`）按正式版处理，使用 14 位时间戳数值参与排序；可与历史三段版本共存并回退选择基准。
 - 版本号按数字比较，不使用字符串排序。
-- 优先选择同渠道且版本更早的最大 Tag；预发布版本找不到同渠道基准时回退到正式版。
+- 优先选择同渠道且版本更早的最大 Tag；找不到同渠道基准时，预发布版本按渠道阶梯回退，依次尝试更低的预发布渠道，最后回退正式版（`rc` → `beta` → `alpha` → 正式版，`nightly` → `rc` → `beta` → `alpha` → 正式版），同级取版本最大。
 - 仓库没有任何可比较 Tag 时输出“首次发布”。
 - 仓库存在其他版本 Tag，但找不到更早基准时失败，避免生成错误的更新范围。
 - 更新内容按提交类型分组，包括 Features、Bug Fixes、Documentation、Performance、Refactor、Tests 等。
