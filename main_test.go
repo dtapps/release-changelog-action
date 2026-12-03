@@ -36,6 +36,35 @@ func TestRunPrintsTimeInfoToStderr(t *testing.T) {
 	}
 }
 
+func TestPrintSettings(t *testing.T) {
+	cfg := settings{
+		mode:           modeChangelog,
+		workspace:      "/workspace",
+		outFile:        "/workspace/release_body.md",
+		artifactLayout: "single",
+		changelogLimit: 50,
+		fetchTags:      true,
+		fetchHistory:   true,
+	}
+	version, _ := parseVersion("v1.2.3")
+	var output bytes.Buffer
+	printSettings(&output, cfg, version)
+	for _, want := range []string{
+		"输入参数:",
+		"mode=changelog",
+		"version=v1.2.3",
+		"workspace=/workspace",
+		"out_file=/workspace/release_body.md",
+		"changelog_limit=50",
+		"fetch_tags=true",
+		"fetch_history=true",
+	} {
+		if !strings.Contains(output.String(), want) {
+			t.Errorf("printSettings() missing %q: %s", want, output.String())
+		}
+	}
+}
+
 func TestReadSettingsDefaults(t *testing.T) {
 	clearInputEnv(t)
 	workspace := t.TempDir()

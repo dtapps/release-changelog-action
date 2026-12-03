@@ -46,6 +46,7 @@ func run(stdout, stderr io.Writer) error {
 	if err != nil {
 		return err
 	}
+	printSettings(stderr, cfg, version)
 	repo := newGitRepository(cfg.workspace)
 	if cfg.fetchTags {
 		if err := repo.FetchTags(); err != nil {
@@ -81,6 +82,26 @@ func run(stdout, stderr io.Writer) error {
 		outputs["build_date"] = displayTime(result.BuildTime, localLocation())
 	}
 	return writeOutputs(outputs)
+}
+
+// printSettings 在开始执行前打印解析后的输入参数，便于排查流水线配置。
+func printSettings(w io.Writer, cfg settings, version Version) {
+	_, _ = fmt.Fprintln(w, "输入参数:")
+	_, _ = fmt.Fprintf(w, "  mode=%s（运行模式）\n", cfg.mode)
+	_, _ = fmt.Fprintf(w, "  version=%s（版本号）\n", version.Tag)
+	_, _ = fmt.Fprintf(w, "  workspace=%s（工作区）\n", cfg.workspace)
+	_, _ = fmt.Fprintf(w, "  out_file=%s（正文输出文件）\n", cfg.outFile)
+	_, _ = fmt.Fprintf(w, "  repo_url=%s（仓库地址）\n", cfg.repoURL)
+	_, _ = fmt.Fprintf(w, "  download_base=%s（下载地址前缀）\n", cfg.downloadBase)
+	_, _ = fmt.Fprintf(w, "  stable_url=%s（稳定版页面）\n", cfg.stableURL)
+	_, _ = fmt.Fprintf(w, "  commit_url=%s（提交链接前缀）\n", cfg.commitURL)
+	_, _ = fmt.Fprintf(w, "  commit=%s（指定提交）\n", cfg.commit)
+	_, _ = fmt.Fprintf(w, "  build_time=%s（构建时间）\n", cfg.buildTime)
+	_, _ = fmt.Fprintf(w, "  artifact_dir=%s（制品目录）\n", cfg.artifactDir)
+	_, _ = fmt.Fprintf(w, "  artifact_layout=%s（制品布局）\n", cfg.artifactLayout)
+	_, _ = fmt.Fprintf(w, "  changelog_limit=%d（变更日志条数上限）\n", cfg.changelogLimit)
+	_, _ = fmt.Fprintf(w, "  fetch_tags=%t（是否拉取 Tag）\n", cfg.fetchTags)
+	_, _ = fmt.Fprintf(w, "  fetch_history=%t（是否补全历史）\n", cfg.fetchHistory)
 }
 
 func readSettings() (settings, Version, error) {
