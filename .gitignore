@@ -14,6 +14,7 @@ AGENTS.md
 
 # 二进制
 /release-changelog
+/release-changelog-action
 
 # 测试
 # *_test.go
