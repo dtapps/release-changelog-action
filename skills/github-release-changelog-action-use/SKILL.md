@@ -172,7 +172,7 @@ GitHub Actions 会将 `with` 参数注入为 `INPUT_*` 环境变量。布尔值�
 - 支持正式版、`vYYYYMMDDHHmmss` 时间戳版本和 `rc`、`beta`、`alpha`、`nightly` 预发布版本。
 - `vYYYYMMDDHHmmss`（如 `v20261202164234`）按正式版处理，并按 14 位时间戳数值参与基准 Tag 选择；可与历史三段版本共存。
 - `version` 必须是具体版本号，不会自动推导 nightly 日期。
-- 更新内容优先使用同渠道的上一个 Tag；找不到同渠道基准时，预发布版本按渠道阶梯回退，依次尝试更低的预发布渠道，最后回退正式版（`rc` → `beta` → `alpha` → 正式版，`nightly` → `rc` → `beta` → `alpha` → 正式版），同级取版本最大。
+- 更新内容优先使用同渠道的上一个 Tag；找不到同渠道基准时，预发布版本按渠道阶梯回退，依次尝试更低的预发布渠道，再兜底更早的 `nightly`，最后回退正式版（`rc` → `beta` → `alpha` → `nightly` → 正式版，`nightly` → `rc` → `beta` → `alpha` → 正式版），同级取版本最大。正式版没有更早正式版时兜底到更早的 `nightly`。同核心 `nightly` 比同核心 `rc` / `beta` / `alpha` 更新，不能作为它们的基准。
 - `release` 模式支持 `.pkg.tar.zst`、`.exe.zip`、`.tar.gz`、`.AppImage`、`.deb`、`.rpm`、`.apk`、`.ipk`、`.fpk`、`.zip`、`.exe`。
 - 产物目录存在 `SHA256SUMS` 时，正文会追加校验命令。
 - 没有可识别产物时，`release` 模式失败；`changelog` 模式不需要产物目录。
@@ -185,7 +185,7 @@ GitHub Actions 会将 `with` 参数注入为 `INPUT_*` 环境变量。布尔值�
 
 ### 提示找不到更早基准
 
-仓库存在其他版本 Tag，但没有早于当前版本的可用基准（同渠道、更低预发布渠道和正式版都已尝试）。检查 Tag 是否完整，确认当前版本是否应当发布。
+仓库存在其它有效版本 Tag，但没有早于当前版本的可用基准（同渠道、更低预发布渠道、正式版和 nightly 都已尝试）。检查 Tag 是否完整、版本格式是否受支持，并确认当前版本是否应当发布。浅克隆场景保持 `fetch_history: true`。
 
 ### 提示没有可发布产物
 

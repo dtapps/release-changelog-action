@@ -109,12 +109,18 @@ func compareVersions(a, b Version) int {
 	return a.PreNumber.Cmp(b.PreNumber)
 }
 
-// fallbackChannels 返回当前渠道找不到同渠道基准时依次尝试的更低渠道，最后回退正式版。
+// fallbackChannels 返回当前渠道找不到同渠道基准时依次尝试的更低渠道和 nightly，最后回退正式版。
 func fallbackChannels(channel string) []string {
+	if channel == "stable" {
+		return []string{"nightly"}
+	}
 	rank := channelRanks[channel]
-	channels := make([]string, 0, rank)
+	channels := make([]string, 0, rank+2)
 	for i := rank - 2; i >= 0; i-- {
 		channels = append(channels, channelLadder[i])
+	}
+	if channel != "nightly" {
+		channels = append(channels, "nightly")
 	}
 	return append(channels, "stable")
 }
@@ -151,11 +157,9 @@ func previousTag(current Version, tags []string) (string, error) {
 	if latest := latestTagOfChannel(earlier, current.Channel); latest != "" {
 		return latest, nil
 	}
-	if current.Prerelease {
-		for _, channel := range fallbackChannels(current.Channel) {
-			if latest := latestTagOfChannel(earlier, channel); latest != "" {
-				return latest, nil
-			}
+	for _, channel := range fallbackChannels(current.Channel) {
+		if latest := latestTagOfChannel(earlier, channel); latest != "" {
+			return latest, nil
 		}
 	}
 	if others > 0 {
