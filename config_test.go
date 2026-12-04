@@ -20,7 +20,7 @@ func TestReadSettingsConfigFilePriority(t *testing.T) {
 	if err := os.MkdirAll(configDir, 0o750); err != nil {
 		t.Fatal(err)
 	}
-	content := "out_file: from_global.md\nchangelog_limit: 20\nchangelog:\n  out_file: from_mode.md\n"
+	content := "out_file: from_global.md\nchangelog_limit: 20\nfirst_release: 自定义首次发布文案\nchangelog:\n  out_file: from_mode.md\n"
 	if err := os.WriteFile(filepath.Join(configDir, "release-changelog.yml"), []byte(content), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -30,18 +30,19 @@ func TestReadSettingsConfigFilePriority(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if cfg.outFile != filepath.Join(workspace, "from_mode.md") || cfg.changelogLimit != 20 || cfg.configFile == "" {
+	if cfg.outFile != filepath.Join(workspace, "from_mode.md") || cfg.changelogLimit != 20 || cfg.firstRelease != "自定义首次发布文案" || cfg.configFile == "" {
 		t.Fatalf("cfg = %+v", cfg)
 	}
 
 	// with 参数（INPUT_*）> 配置文件
 	t.Setenv("INPUT_OUT_FILE", "from_env.md")
 	t.Setenv("INPUT_CHANGELOG_LIMIT", "10")
+	t.Setenv("INPUT_FIRST_RELEASE", "来自 with 参数的首次发布文案")
 	cfg, _, err = readSettings()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if cfg.outFile != filepath.Join(workspace, "from_env.md") || cfg.changelogLimit != 10 {
+	if cfg.outFile != filepath.Join(workspace, "from_env.md") || cfg.changelogLimit != 10 || cfg.firstRelease != "来自 with 参数的首次发布文案" {
 		t.Fatalf("cfg = %+v", cfg)
 	}
 }

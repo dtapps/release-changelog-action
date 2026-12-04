@@ -61,6 +61,10 @@ inputs:
     description: '每个提交分组最多展示的条数；0 表示不展示具体条目'
     required: false
     default: '50'
+  first_release:
+    description: '首次发布（没有更早的基准 Tag）时的正文文案，支持多行文本；留空使用内置「首次发布」'
+    required: false
+    default: ''
   fetch_tags:
     description: '是否尽力拉取远端 Git Tag'
     required: false

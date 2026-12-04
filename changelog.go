@@ -63,7 +63,7 @@ func parseCommits(output string) []commit {
 	return commits
 }
 
-func buildChangelog(repo repository, version Version, repoURL, commitURL string, limit int) (string, string, int, error) {
+func buildChangelog(repo repository, version Version, repoURL, commitURL string, limit int, firstRelease string) (string, string, int, error) {
 	tags, err := repo.ListTags()
 	if err != nil {
 		return "", "", 0, fmt.Errorf("读取 Git Tag 失败: %w", err)
@@ -73,7 +73,7 @@ func buildChangelog(repo repository, version Version, repoURL, commitURL string,
 		return "", "", 0, err
 	}
 	if base == "" {
-		return "首次发布", "", 0, nil
+		return firstReleaseBody(firstRelease), "", 0, nil
 	}
 	commits, err := repo.Log(base, true)
 	if err != nil {
@@ -90,6 +90,15 @@ func buildChangelog(repo repository, version Version, repoURL, commitURL string,
 	}
 	body, err := renderChangelog(commits, base, repoURL, commitURL, limit)
 	return body, base, len(commits), err
+}
+
+// firstReleaseBody 返回首次发布（无更早基准 Tag）时的正文；
+// first_release 配置非空时使用自定义文案，否则使用内置默认值。
+func firstReleaseBody(firstRelease string) string {
+	if firstRelease != "" {
+		return firstRelease
+	}
+	return "首次发布"
 }
 
 func renderChangelog(commits []commit, base, repoURL, commitURL string, limit int) (string, error) {

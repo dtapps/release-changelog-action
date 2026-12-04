@@ -72,6 +72,7 @@ GitHub Actions 会将 `with` 参数注入为 `INPUT_*` 环境变量。布尔值�
 | `artifact_dir`    | string  | `dist`                                   | 发布产物目录                                                                                                    |
 | `artifact_layout` | string  | `single`                                 | `single` / `triplet`                                                                                            |
 | `changelog_limit` | integer | `50`                                     | 每个分组最多展示的提交数，`0` 表示不展示具体条目                                                                |
+| `first_release`   | string  | `首次发布`                               | 首次发布（没有更早的基准 Tag）时的正文文案，支持多行文本；留空使用内置「首次发布」                              |
 | `fetch_tags`      | boolean | `true`                                   | 是否尽力拉取远端 Tag                                                                                            |
 | `fetch_history`   | boolean | `true`                                   | 浅克隆时是否尽力补全历史                                                                                        |
 

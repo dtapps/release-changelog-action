@@ -15,7 +15,7 @@ func buildRelease(repo repository, version Version, cfg settings) (generateResul
 		StableURL: cfg.stableURL, ArtifactDir: cfg.artifactDir, ArtifactLayout: cfg.artifactLayout,
 	}
 	var err error
-	result.Changelog, result.PreviousTag, result.CommitCount, err = buildChangelog(repo, version, cfg.repoURL, cfg.commitURL, cfg.changelogLimit)
+	result.Changelog, result.PreviousTag, result.CommitCount, err = buildChangelog(repo, version, cfg.repoURL, cfg.commitURL, cfg.changelogLimit, cfg.firstRelease)
 	if err != nil {
 		return result, err
 	}

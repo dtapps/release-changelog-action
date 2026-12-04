@@ -6,6 +6,7 @@
 # ---- 全局配置 ----
 out_file: release_body.md # 正文输出文件，相对 workspace
 changelog_limit: 50 # 每个分组最多列出的提交数；0 表示不展示具体条目
+# first_release: "🎉 这是第一个版本，感谢支持！" # 首次发布（没有更早的基准 Tag）时的正文文案，支持多行；留空输出「首次发布」
 fetch_tags: true # 是否尽力执行 git fetch --tags；失败只告警
 fetch_history: true # 是否尽力补全浅克隆历史
 

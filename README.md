@@ -112,6 +112,7 @@ GitHub Actions 会将 `with` 参数转换为 `INPUT_*` 环境变量。布尔值�
 | `artifact_dir`    | string  | `dist`                                   | 发布产物目录，相对路径基于 `workspace`                                                                          |
 | `artifact_layout` | string  | `single`                                 | `single`：单组件产物；`triplet`：多组件产物                                                                     |
 | `changelog_limit` | integer | `50`                                     | 每个提交分组最多展示的条数，`0` 表示不展示具体条目                                                              |
+| `first_release`   | string  | `首次发布`                               | 首次发布（没有更早的基准 Tag）时的正文文案；支持多行文本，留空使用内置「首次发布」                              |
 | `fetch_tags`      | boolean | `true`                                   | 是否尽力执行 `git fetch --tags --quiet --force`                                                                 |
 | `fetch_history`   | boolean | `true`                                   | 浅克隆时是否尽力补全 Git 历史                                                                                   |
 
@@ -125,7 +126,7 @@ GitHub Actions 会将 `with` 参数转换为 `INPUT_*` 环境变量。布尔值�
 
 - 顶层键为全局配置，对所有模式生效；`changelog` / `release` 为模式细分配置，只在对应模式下生效。
 - 优先级：`with` 参数 > 配置文件的 mode 细分 > 配置文件全局 > 内置默认值。
-- 可配置项与参数表一致：`out_file`、`repo_url`、`download_base`、`stable_url`、`commit_url`、`commit`、`build_time`、`artifact_dir`、`artifact_layout`、`changelog_limit`、`fetch_tags`、`fetch_history`；`mode`、`version`、`workspace`、`config_file` 只能通过 `with` 传入。
+- 可配置项与参数表一致：`out_file`、`repo_url`、`download_base`、`stable_url`、`commit_url`、`commit`、`build_time`、`artifact_dir`、`artifact_layout`、`changelog_limit`、`first_release`、`fetch_tags`、`fetch_history`；`mode`、`version`、`workspace`、`config_file` 只能通过 `with` 传入。
 - 未知键会解析失败；完整示例见仓库根目录 `release-changelog.example.yml`，另有 `release-changelog.changelog.example.yml` 和 `release-changelog.release.example.yml`。
 
 ```yaml
@@ -184,7 +185,7 @@ release:
 - 版本号按数字比较，不使用字符串排序。
 - 优先选择同渠道且版本更早的最大 Tag；正式版没有更早正式版时兜底到数值最大的更早 `nightly`。
 - 预发布版本找不到同渠道基准时按渠道阶梯回退，依次尝试更低的预发布渠道，再兜底更早的 `nightly`，最后回退正式版（`rc` → `beta` → `alpha` → `nightly` → 正式版，`nightly` → `rc` → `beta` → `alpha` → 正式版），同级取版本最大。同核心 `nightly` 比同核心 `rc` / `beta` / `alpha` 更新，不能作为它们的基准。
-- 仓库没有任何可比较 Tag 时输出“首次发布”。
+- 仓库没有任何可比较 Tag 时输出首次发布正文，可通过 `first_release` 自定义，默认「首次发布」。
 - 仓库存在其他版本 Tag，但找不到更早基准时失败，避免生成错误的更新范围。
 - 更新内容格式与 [cnbcool/changelog](https://cnb.cool/cnb/plugins/cnbcool/changelog) 插件保持一致（基于 conventional-changelog 的 angular preset），链接结构为 GitHub 地址。
 - 按 Conventional Commits 类型分组：`feat` → `Features`、`fix` → `Bug Fixes`、`perf` → `Performance Improvements`、`revert` → `Reverts`、`docs` → `Documentation`、`style` → `Styles`、`refactor` → `Code Refactoring`、`test` → `Tests`、`build` → `Build System`、`ci` → `Continuous Integration`；无类型前缀的提交（包括 `feat!:` 这类带感叹号的写法）归入 `Others`，`chore` 和其它无法识别的类型直接以类型名作为分组名。

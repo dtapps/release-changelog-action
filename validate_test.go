@@ -42,16 +42,25 @@ func TestGroupNamePassesThroughUnknownType(t *testing.T) {
 func TestBuildChangelogFirstRelease(t *testing.T) {
 	repo := &fakeRepository{}
 	version, _ := parseVersion("v1.0.0")
-	body, base, count, err := buildChangelog(repo, version, "", "", 50)
+	body, base, count, err := buildChangelog(repo, version, "", "", 50, "")
 	if err != nil || body != "首次发布" || base != "" || count != 0 || repo.logCalls != 0 {
 		t.Fatalf("buildChangelog() = %q, %q, %d, %v", body, base, count, err)
+	}
+}
+
+func TestBuildChangelogFirstReleaseCustomText(t *testing.T) {
+	repo := &fakeRepository{}
+	version, _ := parseVersion("v1.0.0")
+	body, _, _, err := buildChangelog(repo, version, "", "", 50, "🎉 这是第一个版本，感谢支持！")
+	if err != nil || body != "🎉 这是第一个版本，感谢支持！" {
+		t.Fatalf("buildChangelog() = %q, %v", body, err)
 	}
 }
 
 func TestBuildChangelogFallsBackToMergeCommits(t *testing.T) {
 	repo := &fakeRepository{tags: []string{"v1.0.0"}}
 	version, _ := parseVersion("v1.0.1")
-	body, base, count, err := buildChangelog(repo, version, "", "", 50)
+	body, base, count, err := buildChangelog(repo, version, "", "", 50, "")
 	if err != nil || base != "v1.0.0" || count != 0 || repo.logCalls != 2 {
 		t.Fatalf("buildChangelog() = %q, %q, %d, %v; repo=%+v", body, base, count, err, repo)
 	}
@@ -66,7 +75,7 @@ func TestBuildChangelogUsesSelectedBase(t *testing.T) {
 		commits: []commit{{SHA: strings.Repeat("b", 40), Short: "bbbbbbb", Subject: "fix(core): 修复问题", Author: "dtapps"}},
 	}
 	version, _ := parseVersion("v1.1.0-rc.2")
-	body, base, count, err := buildChangelog(repo, version, "https://github.com/dtapps/app", "https://github.com/dtapps/app/commit", 50)
+	body, base, count, err := buildChangelog(repo, version, "https://github.com/dtapps/app", "https://github.com/dtapps/app/commit", 50, "")
 	if err != nil || base != "v1.1.0-rc.1" || count != 1 || repo.logBase != base {
 		t.Fatalf("buildChangelog() = %q, %q, %d, %v", body, base, count, err)
 	}
@@ -77,10 +86,10 @@ func TestBuildChangelogUsesSelectedBase(t *testing.T) {
 
 func TestBuildChangelogPropagatesFailures(t *testing.T) {
 	version, _ := parseVersion("v1.0.1")
-	if _, _, _, err := buildChangelog(&fakeRepository{listErr: errors.New("tags failed")}, version, "", "", 50); err == nil {
+	if _, _, _, err := buildChangelog(&fakeRepository{listErr: errors.New("tags failed")}, version, "", "", 50, ""); err == nil {
 		t.Fatal("expected list error")
 	}
-	if _, _, _, err := buildChangelog(&fakeRepository{tags: []string{"v1.0.0"}, logErr: errors.New("log failed")}, version, "", "", 50); err == nil {
+	if _, _, _, err := buildChangelog(&fakeRepository{tags: []string{"v1.0.0"}, logErr: errors.New("log failed")}, version, "", "", 50, ""); err == nil {
 		t.Fatal("expected log error")
 	}
 }

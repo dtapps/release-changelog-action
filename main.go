@@ -31,6 +31,7 @@ type settings struct {
 	changelogLimit int
 	fetchTags      bool
 	fetchHistory   bool
+	firstRelease   string
 	configFile     string
 }
 
@@ -61,7 +62,7 @@ func run(stdout, stderr io.Writer) error {
 	result := generateResult{Version: version, Workspace: cfg.workspace, OutFile: cfg.outFile, ChangelogOnly: cfg.mode == modeChangelog}
 	switch cfg.mode {
 	case modeChangelog:
-		result.Changelog, result.PreviousTag, result.CommitCount, err = buildChangelog(repo, version, cfg.repoURL, cfg.commitURL, cfg.changelogLimit)
+		result.Changelog, result.PreviousTag, result.CommitCount, err = buildChangelog(repo, version, cfg.repoURL, cfg.commitURL, cfg.changelogLimit, cfg.firstRelease)
 	case modeRelease:
 		result, err = buildRelease(repo, version, cfg)
 	}
@@ -104,6 +105,10 @@ func printSettings(w io.Writer, cfg settings, version Version) {
 	_, _ = fmt.Fprintf(w, "  changelog_limit=%d（变更日志条数上限）\n", cfg.changelogLimit)
 	_, _ = fmt.Fprintf(w, "  fetch_tags=%t（是否拉取 Tag）\n", cfg.fetchTags)
 	_, _ = fmt.Fprintf(w, "  fetch_history=%t（是否补全历史）\n", cfg.fetchHistory)
+	if cfg.firstRelease != "" {
+		// %q 转义换行等控制字符，避免多行文案打乱参数日志格式；中文等可打印字符原样保留。
+		_, _ = fmt.Fprintf(w, "  first_release=%q（首次发布正文）\n", cfg.firstRelease)
+	}
 }
 
 func readSettings() (settings, Version, error) {
@@ -180,6 +185,9 @@ func readSettings() (settings, Version, error) {
 	}
 	if cfg.changelogLimit < 0 {
 		errs = append(errs, fmt.Sprintf("changelog_limit 必须是非负整数，当前值: %d", cfg.changelogLimit))
+	}
+	if value := strings.TrimSpace(os.Getenv("INPUT_FIRST_RELEASE")); value != "" {
+		cfg.firstRelease = value
 	}
 	if cfg.artifactLayout != "single" && cfg.artifactLayout != "triplet" {
 		errs = append(errs, fmt.Sprintf("INPUT_ARTIFACT_LAYOUT 必须是 single / triplet，当前值: %q", cfg.artifactLayout))

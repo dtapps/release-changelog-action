@@ -66,6 +66,29 @@ func TestPrintSettings(t *testing.T) {
 	}
 }
 
+func TestPrintSettingsEscapesMultilineFirstRelease(t *testing.T) {
+	cfg := settings{
+		mode:           modeChangelog,
+		workspace:      "/workspace",
+		outFile:        "/workspace/release_body.md",
+		artifactLayout: "single",
+		changelogLimit: 50,
+		fetchTags:      true,
+		fetchHistory:   true,
+		firstRelease:   "第一行\n第二行",
+	}
+	version, _ := parseVersion("v1.2.3")
+	var output bytes.Buffer
+	printSettings(&output, cfg, version)
+	// 多行文案应以 %q 形式转义为单行日志，换行符显示为 \n 且不产生额外裸行。
+	if !strings.Contains(output.String(), `first_release="第一行\n第二行"（首次发布正文）`) {
+		t.Errorf("printSettings() should escape newlines: %q", output.String())
+	}
+	if strings.Count(output.String(), "\n") != strings.Count("输入参数:\nmode=\nversion=\nconfig_file=\nworkspace=\nout_file=\nrepo_url=\ndownload_base=\nstable_url=\ncommit_url=\ncommit=\nbuild_time=\nartifact_dir=\nartifact_layout=\nchangelog_limit=\nfetch_tags=\nfetch_history=\nfirst_release=\n", "\n") {
+		t.Errorf("printSettings() should print exactly one line per setting: %q", output.String())
+	}
+}
+
 func TestRunChangelogEndToEnd(t *testing.T) {
 	clearInputEnv(t)
 	t.Setenv("TZ", "UTC")
