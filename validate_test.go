@@ -33,6 +33,12 @@ func (f *fakeRepository) Log(base string, noMerges bool) ([]commit, error) {
 	return f.commits, f.logErr
 }
 
+func TestGroupNamePassesThroughUnknownType(t *testing.T) {
+	if got := groupName("wip"); got != "wip" {
+		t.Fatalf("groupName() = %q", got)
+	}
+}
+
 func TestBuildChangelogFirstRelease(t *testing.T) {
 	repo := &fakeRepository{}
 	version, _ := parseVersion("v1.0.0")

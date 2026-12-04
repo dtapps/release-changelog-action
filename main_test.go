@@ -66,6 +66,77 @@ func TestPrintSettings(t *testing.T) {
 	}
 }
 
+func TestRunChangelogEndToEnd(t *testing.T) {
+	clearInputEnv(t)
+	t.Setenv("TZ", "UTC")
+	workspace := newTestRepo(t)
+	t.Setenv("INPUT_MODE", "changelog")
+	t.Setenv("INPUT_VERSION", "v1.2.3")
+	t.Setenv("INPUT_WORKSPACE", workspace)
+	t.Setenv("INPUT_OUT_FILE", filepath.Join(workspace, "body.md")) // 绝对路径分支
+	t.Setenv("INPUT_FETCH_TAGS", "false")
+	t.Setenv("INPUT_FETCH_HISTORY", "false")
+	outputPath := filepath.Join(t.TempDir(), "gh_output")
+	t.Setenv("GITHUB_OUTPUT", outputPath)
+
+	var stdout, stderr bytes.Buffer
+	if err := run(&stdout, &stderr); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(stdout.String(), "### Features") || !strings.Contains(stdout.String(), "feat: add demo") {
+		t.Fatalf("stdout = %q", stdout.String())
+	}
+	if !strings.Contains(stderr.String(), "输入参数:") {
+		t.Fatalf("stderr = %q", stderr.String())
+	}
+	outputs, err := os.ReadFile(outputPath) // #nosec G304 -- outputPath 来自 t.TempDir()，由测试代码构造。
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"previous_tag=v1.2.2", "commit_count=1"} {
+		if !strings.Contains(string(outputs), want) {
+			t.Errorf("outputs missing %q:\n%s", want, outputs)
+		}
+	}
+}
+
+func TestRunReleaseEndToEnd(t *testing.T) {
+	clearInputEnv(t)
+	t.Setenv("TZ", "UTC")
+	workspace := newTestRepo(t)
+	artifactDir := filepath.Join(workspace, "dist")
+	if err := os.MkdirAll(artifactDir, 0o750); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(artifactDir, "App-linux-amd64.tar.gz"), []byte("data"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("INPUT_MODE", "release")
+	t.Setenv("INPUT_VERSION", "v1.2.3")
+	t.Setenv("INPUT_WORKSPACE", workspace)
+	t.Setenv("INPUT_REPO_URL", "https://github.com/dtapps/app")
+	t.Setenv("INPUT_ARTIFACT_DIR", "dist")
+	t.Setenv("INPUT_FETCH_TAGS", "false")
+	t.Setenv("INPUT_FETCH_HISTORY", "false")
+	outputPath := filepath.Join(t.TempDir(), "gh_output")
+	t.Setenv("GITHUB_OUTPUT", outputPath)
+
+	var stdout, stderr bytes.Buffer
+	if err := run(&stdout, &stderr); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(stdout.String(), "App-linux-amd64.tar.gz") {
+		t.Fatalf("stdout = %q", stdout.String())
+	}
+	outputs, err := os.ReadFile(outputPath) // #nosec G304 -- outputPath 来自 t.TempDir()，由测试代码构造。
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(outputs), "artifact_count=1") {
+		t.Fatalf("outputs = %s", outputs)
+	}
+}
+
 func TestReadSettingsDefaults(t *testing.T) {
 	clearInputEnv(t)
 	workspace := t.TempDir()
@@ -244,6 +315,13 @@ func TestWriteOutputsRejectsNewline(t *testing.T) {
 	t.Setenv("GITHUB_OUTPUT", filepath.Join(t.TempDir(), "github-output"))
 	if err := writeOutputs(map[string]string{"tag": "v1.2.3\nvalid=true"}); err == nil {
 		t.Fatal("writeOutputs() should reject newline")
+	}
+}
+
+func TestWriteOutputsOpenFailure(t *testing.T) {
+	t.Setenv("GITHUB_OUTPUT", filepath.Join(t.TempDir(), "missing-dir", "github-output"))
+	if err := writeOutputs(map[string]string{"tag": "v1.2.3"}); err == nil || !strings.Contains(err.Error(), "打开 GITHUB_OUTPUT 失败") {
+		t.Fatalf("err = %v", err)
 	}
 }
 

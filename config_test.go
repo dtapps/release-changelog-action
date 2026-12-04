@@ -82,6 +82,62 @@ func TestReadSettingsConfigFileInvalid(t *testing.T) {
 	}
 }
 
+func TestReadSettingsConfigFileReleaseSection(t *testing.T) {
+	clearInputEnv(t)
+	workspace := t.TempDir()
+	t.Setenv("INPUT_WORKSPACE", workspace)
+	t.Setenv("INPUT_MODE", "release")
+	t.Setenv("INPUT_VERSION", "v1.2.3")
+	dir := filepath.Join(workspace, ".github")
+	if err := os.MkdirAll(dir, 0o750); err != nil {
+		t.Fatal(err)
+	}
+	content := `out_file: global.md
+repo_url: https://example.com/repo/
+download_base: https://example.com/dl/
+stable_url: https://example.com/stable
+commit_url: https://example.com/commit
+commit: ` + strings.Repeat("b", 40) + `
+build_time: 2026-12-04 10:00:00
+artifact_dir: out
+artifact_layout: triplet
+changelog_limit: 10
+fetch_tags: false
+fetch_history: false
+release:
+  changelog_limit: 5
+  artifact_layout: single
+`
+	if err := os.WriteFile(filepath.Join(dir, "release-changelog.yml"), []byte(content), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cfg, _, err := readSettings()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.outFile != filepath.Join(workspace, "global.md") {
+		t.Errorf("outFile = %q", cfg.outFile)
+	}
+	if cfg.repoURL != "https://example.com/repo" {
+		t.Errorf("repoURL = %q", cfg.repoURL)
+	}
+	if cfg.downloadBase != "https://example.com/dl" || cfg.stableURL != "https://example.com/stable" || cfg.commitURL != "https://example.com/commit" {
+		t.Errorf("URLs = %+v", cfg)
+	}
+	if cfg.commit != strings.Repeat("b", 40) || cfg.buildTime != "2026-12-04 10:00:00" {
+		t.Errorf("commit/build_time = %q/%q", cfg.commit, cfg.buildTime)
+	}
+	if cfg.artifactDir != filepath.Join(workspace, "out") || cfg.artifactLayout != "single" {
+		t.Errorf("artifact = %q/%q", cfg.artifactDir, cfg.artifactLayout)
+	}
+	if cfg.changelogLimit != 5 {
+		t.Errorf("changelogLimit = %d, want 5（release 细分覆盖全局）", cfg.changelogLimit)
+	}
+	if cfg.fetchTags || cfg.fetchHistory {
+		t.Errorf("fetch flags = %+v", cfg)
+	}
+}
+
 func TestExampleConfigFilesParse(t *testing.T) {
 	for _, name := range []string{
 		"release-changelog.example.yml",
