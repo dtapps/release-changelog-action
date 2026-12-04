@@ -33,10 +33,11 @@ type fileConfig struct {
 
 // configFile 是配置文件的顶层结构：全局配置内联，模式细分配置按 mode 选择。
 type configFile struct {
-	fileConfig `yaml:",inline"`
-	Changelog  *fileConfig `yaml:"changelog"`
-	Release    *fileConfig `yaml:"release"`
-	Issue      *fileConfig `yaml:"issue"`
+	fileConfig  `yaml:",inline"`
+	Changelog   *fileConfig `yaml:"changelog"`
+	Release     *fileConfig `yaml:"release"`
+	Issue       *fileConfig `yaml:"issue"`
+	Discussions *fileConfig `yaml:"discussions"`
 }
 
 // mergeConfigFile 读取配置文件并把全局配置和当前模式的细分配置合并进 cfg。
@@ -78,6 +79,10 @@ func mergeConfigFile(workspace, configValue string, explicit bool, mode string, 
 	case modeIssue:
 		if file.Issue != nil {
 			applyFileConfig(cfg, file.Issue)
+		}
+	case modeDiscussions:
+		if file.Discussions != nil {
+			applyFileConfig(cfg, file.Discussions)
 		}
 	}
 	cfg.configFile = path

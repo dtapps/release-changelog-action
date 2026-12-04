@@ -1,5 +1,5 @@
 name: 'Release Changelog Generator'
-description: '根据 Git Tag 和提交记录生成 Markdown 更新内容、GitHub Release 正文及 issue 正文。'
+description: '根据 Git Tag 和提交记录生成 Markdown 更新内容、GitHub Release 正文及 issue / discussions 正文。'
 author: 'dtapps'
 branding:
   icon: 'tag'
@@ -7,7 +7,7 @@ branding:
 
 inputs:
   mode:
-    description: '运行模式：changelog / release / issue'
+    description: '运行模式：changelog / release / issue / discussions'
     required: true
   version:
     description: '待生成内容的版本号，例如 v1.2.3、v1.2.3-rc.1 或 v20261202164234'
@@ -82,11 +82,11 @@ outputs:
   commit_count:
     description: '基准 Tag 到当前提交之间的提交数'
   artifact_count:
-    description: 'Release 模式识别的产物数量；changelog / issue 模式为 0'
+    description: 'Release 模式识别的产物数量；changelog / issue / discussions 模式为 0'
   build_time:
-    description: 'Release / issue 模式的构建时间，带数值时区偏移和时区名'
+    description: 'Release / issue / discussions 模式的构建时间，带数值时区偏移和时区名'
   build_date:
-    description: 'Release / issue 模式的构建日期，格式为 YYYY-MM-DD'
+    description: 'Release / issue / discussions 模式的构建日期，格式为 YYYY-MM-DD'
 
 runs:
   using: 'docker'

@@ -26,3 +26,8 @@ release:
 issue:
   out_file: issue_body.md
   repo_url: https://github.com/dtapps/release-changelog-action
+
+# ---- discussions 模式细分 ----
+discussions:
+  out_file: discussion_body.md
+  repo_url: https://github.com/dtapps/release-changelog-action

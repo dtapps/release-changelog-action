@@ -193,38 +193,42 @@ func TestRunReleaseEndToEnd(t *testing.T) {
 	}
 }
 
-func TestRunIssueEndToEnd(t *testing.T) {
-	clearInputEnv(t)
-	t.Setenv("TZ", "UTC")
-	workspace := newTestRepo(t)
-	t.Setenv("INPUT_MODE", "issue")
-	t.Setenv("INPUT_VERSION", "v1.2.3")
-	t.Setenv("INPUT_WORKSPACE", workspace)
-	t.Setenv("INPUT_REPO_URL", "https://github.com/dtapps/app")
-	t.Setenv("INPUT_FETCH_TAGS", "false")
-	t.Setenv("INPUT_FETCH_HISTORY", "false")
-	outputPath := filepath.Join(t.TempDir(), "gh_output")
-	t.Setenv("GITHUB_OUTPUT", outputPath)
+func TestRunIssueAndDiscussionsEndToEnd(t *testing.T) {
+	for _, mode := range []string{"issue", "discussions"} {
+		t.Run(mode, func(t *testing.T) {
+			clearInputEnv(t)
+			t.Setenv("TZ", "UTC")
+			workspace := newTestRepo(t)
+			t.Setenv("INPUT_MODE", mode)
+			t.Setenv("INPUT_VERSION", "v1.2.3")
+			t.Setenv("INPUT_WORKSPACE", workspace)
+			t.Setenv("INPUT_REPO_URL", "https://github.com/dtapps/app")
+			t.Setenv("INPUT_FETCH_TAGS", "false")
+			t.Setenv("INPUT_FETCH_HISTORY", "false")
+			outputPath := filepath.Join(t.TempDir(), "gh_output")
+			t.Setenv("GITHUB_OUTPUT", outputPath)
 
-	var stdout, stderr bytes.Buffer
-	if err := run(&stdout, &stderr); err != nil {
-		t.Fatal(err)
-	}
-	out := stdout.String()
-	infoIndex := strings.Index(out, "## 发布信息")
-	contentIndex := strings.Index(out, "### Features")
-	if infoIndex < 0 || contentIndex < 0 || infoIndex > contentIndex {
-		t.Fatalf("stdout = %q", out)
-	}
-	if strings.Contains(out, "## 下载") || strings.Contains(out, "## 校验") {
-		t.Fatalf("issue 模式不应包含下载/校验: %q", out)
-	}
-	outputs, err := os.ReadFile(outputPath) // #nosec G304 -- outputPath 来自 t.TempDir()，由测试代码构造。
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !strings.Contains(string(outputs), "artifact_count=0") || !strings.Contains(string(outputs), "build_time=") {
-		t.Fatalf("outputs = %s", outputs)
+			var stdout, stderr bytes.Buffer
+			if err := run(&stdout, &stderr); err != nil {
+				t.Fatal(err)
+			}
+			out := stdout.String()
+			infoIndex := strings.Index(out, "## 发布信息")
+			contentIndex := strings.Index(out, "### Features")
+			if infoIndex < 0 || contentIndex < 0 || infoIndex > contentIndex {
+				t.Fatalf("stdout = %q", out)
+			}
+			if strings.Contains(out, "## 下载") || strings.Contains(out, "## 校验") {
+				t.Fatalf("%s 模式不应包含下载/校验: %q", mode, out)
+			}
+			outputs, err := os.ReadFile(outputPath) // #nosec G304 -- outputPath 来自 t.TempDir()，由测试代码构造。
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !strings.Contains(string(outputs), "artifact_count=0") || !strings.Contains(string(outputs), "build_time=") {
+				t.Fatalf("outputs = %s", outputs)
+			}
+		})
 	}
 }
 

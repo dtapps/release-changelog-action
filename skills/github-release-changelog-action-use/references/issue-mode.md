@@ -1,6 +1,6 @@
-# issue 模式
+# issue / discussions 模式
 
-输出可直接作为 GitHub Issue 正文的内容：先输出发布信息，再拼接 `changelog` 模式的完整更新内容。不包含预发布提示、下载和校验部分，不要求发布产物。模式选择与参数见 [SKILL.md](../SKILL.md)。
+输出可直接作为 GitHub Issue 或 Discussion 正文的内容：先输出发布信息，再拼接 `changelog` 模式的完整更新内容。不包含预发布提示、下载和校验部分，不要求发布产物。`discussions` 模式与 `issue` 完全一致。模式选择与参数见 [SKILL.md](../SKILL.md)。
 
 ## 正文结构示例
 
@@ -26,6 +26,7 @@
 ## 说明
 
 - 内容顺序固定为：发布信息 → 完整更新内容。
+- `discussions` 模式与 `issue` 完全一致，正文结构相同。
 - 发布信息与 `release` 模式的 `## 发布信息` 部分一致；更新内容与 `changelog` 模式完全一致，详见 [changelog-mode.md](changelog-mode.md)。
 - 不读取产物目录，不生成预发布提示、下载表格和校验说明；`artifact_count` 输出为 `0`。
 - 构建时间格式为 `YYYY-MM-DD HH:mm:ss ±HH:MM (时区名)`，可用 `build_time` 显式指定。

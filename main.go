@@ -13,9 +13,10 @@ import (
 )
 
 const (
-	modeChangelog = "changelog"
-	modeRelease   = "release"
-	modeIssue     = "issue"
+	modeChangelog   = "changelog"
+	modeRelease     = "release"
+	modeIssue       = "issue"
+	modeDiscussions = "discussions"
 )
 
 // settings 是 Action 的输入配置，字段为解析后的最终值。
@@ -69,7 +70,7 @@ func run(stdout, stderr io.Writer) error {
 	switch cfg.mode {
 	case modeChangelog:
 		result, err = changelog.BuildChangelog(repo, version, options)
-	case modeIssue:
+	case modeIssue, modeDiscussions:
 		result, err = changelog.BuildIssue(repo, version, options)
 	case modeRelease:
 		result, err = changelog.BuildRelease(repo, version, options)
@@ -92,11 +93,16 @@ func renderBody(mode string, result changelog.Result) (string, error) {
 	switch mode {
 	case modeChangelog:
 		return result.Changelog, nil
-	case modeIssue:
+	case modeIssue, modeDiscussions:
 		return changelog.RenderIssue(result)
 	default:
 		return changelog.RenderRelease(result)
 	}
+}
+
+// isIssueLike 判断是否为 issue / discussions 这类"发布信息 + 更新内容"模式。
+func isIssueLike(mode string) bool {
+	return mode == modeIssue || mode == modeDiscussions
 }
 
 // options 把配置层参数转换为库需要的生成参数。
@@ -153,8 +159,8 @@ func readSettings() (settings, changelog.Version, error) {
 		fetchHistory:   true,
 	}
 	var errs []string
-	if cfg.mode != modeChangelog && cfg.mode != modeRelease && cfg.mode != modeIssue {
-		errs = append(errs, fmt.Sprintf("INPUT_MODE 必须是 changelog / release / issue，当前值: %q", cfg.mode))
+	if cfg.mode != modeChangelog && cfg.mode != modeRelease && cfg.mode != modeIssue && cfg.mode != modeDiscussions {
+		errs = append(errs, fmt.Sprintf("INPUT_MODE 必须是 changelog / release / issue / discussions，当前值: %q", cfg.mode))
 	}
 	version, err := changelog.ParseVersion(cfg.version)
 	if err != nil {
@@ -236,7 +242,7 @@ func readSettings() (settings, changelog.Version, error) {
 	if boolErr != nil {
 		errs = append(errs, boolErr.Error())
 	}
-	if cfg.mode == modeRelease || cfg.mode == modeIssue {
+	if cfg.mode == modeRelease || isIssueLike(cfg.mode) {
 		if cfg.mode == modeRelease && cfg.repoURL == "" && (cfg.downloadBase == "" || cfg.commitURL == "") {
 			errs = append(errs, "release 模式需要 GitHub 仓库信息或 INPUT_REPO_URL；离线渲染时请同时提供 INPUT_DOWNLOAD_BASE 与 INPUT_COMMIT_URL")
 		}
@@ -259,7 +265,7 @@ func readSettings() (settings, changelog.Version, error) {
 	if cfg.commitURL == "" && cfg.repoURL != "" {
 		cfg.commitURL = cfg.repoURL + "/commit"
 	}
-	if cfg.mode == modeRelease || cfg.mode == modeIssue {
+	if cfg.mode == modeRelease || isIssueLike(cfg.mode) {
 		if cfg.mode == modeRelease && cfg.downloadBase == "" {
 			cfg.downloadBase = cfg.repoURL + "/releases/download/" + version.Tag
 		}
@@ -298,7 +304,7 @@ func writeStepOutputs(cfg settings, result changelog.Result) error {
 		"commit_count":   strconv.Itoa(result.CommitCount),
 		"artifact_count": strconv.Itoa(result.ArtifactCount),
 	}
-	if cfg.mode == modeRelease || cfg.mode == modeIssue {
+	if cfg.mode == modeRelease || isIssueLike(cfg.mode) {
 		outputs["build_time"] = result.BuildTime
 		outputs["build_date"] = changelog.DisplayTime(result.BuildTime, changelog.LocalLocation())
 	}

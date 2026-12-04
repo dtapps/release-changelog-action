@@ -2,11 +2,12 @@
 
 [![Release](https://img.shields.io/github/v/release/dtapps/release-changelog-action?style=flat)](https://github.com/dtapps/release-changelog-action/releases) [![Go Version](https://img.shields.io/github/go-mod/go-version/dtapps/release-changelog-action?style=flat)](https://go.dev/) [![License](https://img.shields.io/github/license/dtapps/release-changelog-action?style=flat)](LICENSE) [![Stars](https://img.shields.io/github/stars/dtapps/release-changelog-action?style=flat)](https://github.com/dtapps/release-changelog-action/stargazers) [![Issues](https://img.shields.io/github/issues/dtapps/release-changelog-action?style=flat)](https://github.com/dtapps/release-changelog-action/issues)
 
-在 GitHub Actions 中根据 Git Tag 和提交记录生成更新内容，并生成可直接用于 GitHub Release 或 Issue 的正文。
+在 GitHub Actions 中根据 Git Tag 和提交记录生成更新内容，并生成可直接用于 GitHub Release、Issue 或 Discussions 的正文。
 
 - `changelog`：生成 Markdown 更新内容。
 - `release`：生成包含版本、提交、构建时间、下载附件和校验说明的 Release 正文。
 - `issue`：生成 issue 正文，先输出发布信息（版本、发布类型、提交、构建时间），再拼接完整更新内容，不包含下载和校验部分。
+- `discussions`：与 `issue` 完全一致，用于生成 GitHub Discussions 正文。
 - 自动推导仓库地址、下载地址、提交链接和当前提交 SHA。
 - 不创建、删除或移动 Release / Git Tag。
 
@@ -107,13 +108,15 @@ jobs:
     fetch_tags: false
 ```
 
+`discussions` 模式与 `issue` 完全一致，把 `mode` 改成 `discussions` 即可。
+
 ## 输入
 
 GitHub Actions 会将 `with` 参数转换为 `INPUT_*` 环境变量。布尔值使用 `true` / `false`。
 
 | 参数              | 类型    | 默认值                                   | 说明                                                                                                            |
 |-------------------|---------|------------------------------------------|-----------------------------------------------------------------------------------------------------------------|
-| `mode`            | string  | 无，必填                                 | `changelog` / `release` / `issue`                                                                               |
+| `mode`            | string  | 无，必填                                 | `changelog` / `release` / `issue` / `discussions`                                                               |
 | `version`         | string  | 无，必填                                 | 待生成内容的版本号，例如 `v1.2.3`、`1.2.3-rc.1`、`v20261202164234`                                              |
 | `config_file`     | string  | `.github/release-changelog.yml`          | 配置文件路径，相对 `workspace`；默认路径不存在时静默跳过，显式指定但不存在时失败                                |
 | `workspace`       | string  | `GITHUB_WORKSPACE`                       | Git 仓库目录；未设置 GitHub 环境变量时为 `.`                                                                    |
@@ -133,13 +136,13 @@ GitHub Actions 会将 `with` 参数转换为 `INPUT_*` 环境变量。布尔值�
 
 `repo_url` 未显式设置时，Action 会从 `GITHUB_SERVER_URL` 和 `GITHUB_REPOSITORY` 自动生成，因此兼容 GitHub.com 和 GitHub Enterprise。
 
-离线渲染 Release 正文时，可以不提供 `repo_url`，但必须同时提供 `download_base` 和 `commit_url`。`issue` 模式与 `changelog` 一样不要求发布产物，可以离线运行；提供 `repo_url` 时会自动推导提交链接和稳定版地址。
+离线渲染 Release 正文时，可以不提供 `repo_url`，但必须同时提供 `download_base` 和 `commit_url`。`issue` / `discussions` 模式与 `changelog` 一样不要求发布产物，可以离线运行；提供 `repo_url` 时会自动推导提交链接和稳定版地址。
 
 ## 配置文件
 
 除 `with` 参数外，Action 支持 YAML 配置文件，默认路径 `.github/release-changelog.yml`，可通过 `config_file` 参数指定其它路径。
 
-- 顶层键为全局配置，对所有模式生效；`changelog` / `release` / `issue` 为模式细分配置，只在对应模式下生效。
+- 顶层键为全局配置，对所有模式生效；`changelog` / `release` / `issue` / `discussions` 为模式细分配置，只在对应模式下生效。
 - 优先级：`with` 参数 > 配置文件的 mode 细分 > 配置文件全局 > 内置默认值。
 - 可配置项与参数表一致：`out_file`、`repo_url`、`download_base`、`stable_url`、`commit_url`、`commit`、`build_time`、`artifact_dir`、`artifact_layout`、`changelog_limit`、`first_release`、`fetch_tags`、`fetch_history`；`mode`、`version`、`workspace`、`config_file` 只能通过 `with` 传入。
 - 未知键会解析失败；完整示例见仓库根目录 `release-changelog.example.yml`，另有 `release-changelog.changelog.example.yml`、`release-changelog.release.example.yml` 和 `release-changelog.issue.example.yml`。
@@ -157,6 +160,8 @@ release:
   artifact_layout: single
 issue:
   out_file: issue_body.md         # issue 模式细分，优先于全局
+discussions:
+  out_file: discussion_body.md    # discussions 模式细分，与 issue 一致
 ```
 
 实际使用的配置文件路径会打印在开始执行前的 `config_file=` 行中，为空表示没有读取配置文件。
@@ -167,14 +172,14 @@ issue:
 
 通过 `${{ steps.<step-id>.outputs.<output-name> }}` 读取。
 
-| 输出             | 模式                | 说明                                                                |
-|------------------|---------------------|---------------------------------------------------------------------|
-| `body_file`      | 全部                | 生成的 Markdown 文件路径；工作区内为相对 `GITHUB_WORKSPACE` 的路径  |
-| `previous_tag`   | 全部                | 用于生成更新内容的上一个 Tag；首次发布时为空                        |
-| `commit_count`   | 全部                | 上个 Tag 到当前提交之间的提交数                                     |
-| `artifact_count` | 全部                | Release 模式识别的产物数量；`changelog` / `issue` 模式为 `0`        |
-| `build_time`     | `release` / `issue` | 带时区的构建时间，例如 `2026-11-28 13:11:46 +08:00 (Asia/Shanghai)` |
-| `build_date`     | `release` / `issue` | 按运行时区转换后的构建日期，格式为 `YYYY-MM-DD`                     |
+| 输出             | 模式                                | 说明                                                                         |
+|------------------|-------------------------------------|------------------------------------------------------------------------------|
+| `body_file`      | 全部                                | 生成的 Markdown 文件路径；工作区内为相对 `GITHUB_WORKSPACE` 的路径           |
+| `previous_tag`   | 全部                                | 用于生成更新内容的上一个 Tag；首次发布时为空                                 |
+| `commit_count`   | 全部                                | 上个 Tag 到当前提交之间的提交数                                              |
+| `artifact_count` | 全部                                | Release 模式识别的产物数量；`changelog` / `issue` / `discussions` 模式为 `0` |
+| `build_time`     | `release` / `issue` / `discussions` | 带时区的构建时间，例如 `2026-11-28 13:11:46 +08:00 (Asia/Shanghai)`          |
+| `build_date`     | `release` / `issue` / `discussions` | 按运行时区转换后的构建日期，格式为 `YYYY-MM-DD`                              |
 
 正文中的 `构建时间` 与 `build_time` 输出使用同一格式：`YYYY-MM-DD HH:mm:ss ±HH:MM (时区名)`，其中 `±HH:MM` 是相对 UTC 的偏移；UTC 会显示为 `+00:00 (UTC)`。
 
