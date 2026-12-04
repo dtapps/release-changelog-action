@@ -99,7 +99,8 @@ GitHub Actions 会将 `with` 参数注入为 `INPUT_*` 环境变量。布尔值�
 | 输出             | 模式                                | 说明                                                                |
 |------------------|-------------------------------------|---------------------------------------------------------------------|
 | `body_file`      | 全部                                | 生成的 Markdown 文件路径；工作区内为相对 `GITHUB_WORKSPACE` 的路径  |
-| `previous_tag`   | 全部                                | 上一个基准 Tag；首次发布时为空                                      |
+| `version`        | 全部                                | 变更内容的结束版本（当前版本号）                                    |
+| `previous_tag`   | 全部                                | 变更内容的开始版本（选中的基准 Tag）；首次发布时为空                |
 | `commit_count`   | 全部                                | 基准 Tag 到当前提交之间的提交数                                     |
 | `artifact_count` | 全部                                | 识别的产物数量；`changelog` / `issue` / `discussions` 模式为 `0`    |
 | `build_time`     | `release` / `issue` / `discussions` | 带时区的构建时间，例如 `2026-11-28 13:11:46 +08:00 (Asia/Shanghai)` |

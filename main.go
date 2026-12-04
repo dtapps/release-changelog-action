@@ -300,6 +300,7 @@ func writeStepOutputs(cfg settings, result changelog.Result) error {
 	outputWorkspace := getEnv("GITHUB_WORKSPACE", cfg.workspace)
 	outputs := map[string]string{
 		"body_file":      bodyFileOutput(outputWorkspace, cfg.outFile),
+		"version":        result.Version.Tag,
 		"previous_tag":   result.PreviousTag,
 		"commit_count":   strconv.Itoa(result.CommitCount),
 		"artifact_count": strconv.Itoa(result.ArtifactCount),

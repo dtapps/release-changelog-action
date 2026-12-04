@@ -149,7 +149,7 @@ func TestRunChangelogEndToEnd(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"previous_tag=v1.2.2", "commit_count=1"} {
+	for _, want := range []string{"version=v1.2.3", "previous_tag=v1.2.2", "commit_count=1"} {
 		if !strings.Contains(string(outputs), want) {
 			t.Errorf("outputs missing %q:\n%s", want, outputs)
 		}
@@ -225,7 +225,7 @@ func TestRunIssueAndDiscussionsEndToEnd(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if !strings.Contains(string(outputs), "artifact_count=0") || !strings.Contains(string(outputs), "build_time=") {
+			if !strings.Contains(string(outputs), "artifact_count=0") || !strings.Contains(string(outputs), "build_time=") || !strings.Contains(string(outputs), "version=v1.2.3") {
 				t.Fatalf("outputs = %s", outputs)
 			}
 		})
