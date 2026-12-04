@@ -12,6 +12,10 @@ inputs:
   version:
     description: '待生成内容的版本号，例如 v1.2.3、v1.2.3-rc.1 或 v20261202164234'
     required: true
+  config_file:
+    description: 'YAML 配置文件路径，相对 workspace；默认 .github/release-changelog.yml，默认路径不存在时静默跳过，显式指定但不存在时失败'
+    required: false
+    default: ''
   workspace:
     description: 'Git 仓库目录；默认使用 GITHUB_WORKSPACE'
     required: false

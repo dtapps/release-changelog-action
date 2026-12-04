@@ -1,0 +1,6 @@
+# changelog 模式配置文件示例（mode: changelog 时生效）
+# 顶层键为全局配置；只在 changelog 模式运行时可省略 changelog 细分
+out_file: LATEST_CHANGELOG.md
+changelog_limit: 30
+fetch_tags: true
+fetch_history: true

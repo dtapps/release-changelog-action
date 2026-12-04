@@ -60,6 +60,7 @@ GitHub Actions 会将 `with` 参数注入为 `INPUT_*` 环境变量。布尔值�
 |-------------------|---------|------------------------------------------|-----------------------------------------------------------------------------------------------------------------|
 | `mode`            | string  | 无，必填                                 | `changelog` / `release`                                                                                         |
 | `version`         | string  | 无，必填                                 | 具体版本号，例如 `v1.2.3`、`1.2.3-rc.1` 或 `v20261202164234`                                                    |
+| `config_file`     | string  | `.github/release-changelog.yml`          | 配置文件路径，相对 `workspace`；默认路径不存在时静默跳过，显式指定但不存在时失败                                |
 | `workspace`       | string  | `GITHUB_WORKSPACE`                       | Git 仓库目录                                                                                                    |
 | `out_file`        | string  | `release_body.md`                        | 正文输出文件，相对路径基于 `workspace`                                                                          |
 | `repo_url`        | string  | `GITHUB_SERVER_URL/GITHUB_REPOSITORY`    | 仓库页面地址                                                                                                    |
@@ -75,6 +76,16 @@ GitHub Actions 会将 `with` 参数注入为 `INPUT_*` 环境变量。布尔值�
 | `fetch_history`   | boolean | `true`                                   | 浅克隆时是否尽力补全历史                                                                                        |
 
 `repo_url` 默认从 GitHub 环境变量生成，兼容 GitHub.com 和 GitHub Enterprise。离线渲染 Release 正文时，可不设置 `repo_url`，但必须同时提供 `download_base` 和 `commit_url`。
+
+## 配置文件
+
+除 `with` 参数外，Action 支持 YAML 配置文件，默认路径 `.github/release-changelog.yml`，可通过 `config_file` 参数指定其它路径。
+
+- 顶层键为全局配置，对所有模式生效；`changelog` / `release` 为模式细分配置，只在对应模式下生效。
+- 优先级：`with` 参数 > 配置文件的 mode 细分 > 配置文件全局 > 内置默认值。
+- 可配置项与参数表一致；`mode`、`version`、`workspace`、`config_file` 只能通过 `with` 传入。
+- 未知键会解析失败；完整示例见仓库根目录 `release-changelog.example.yml`。
+- 实际使用的配置文件路径会打印在开始执行前的 `config_file=` 行中，为空表示没有读取配置文件。
 
 ## 输出
 

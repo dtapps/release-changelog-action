@@ -73,6 +73,9 @@ YAML_TARGETS=(
   ".github"
   ".golangci.yml"
   "action.yml"
+  "release-changelog.changelog.example.yml"
+  "release-changelog.example.yml"
+  "release-changelog.release.example.yml"
 )
 YAML_EXCLUDES=()
 

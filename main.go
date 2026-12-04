@@ -31,6 +31,7 @@ type settings struct {
 	changelogLimit int
 	fetchTags      bool
 	fetchHistory   bool
+	configFile     string
 }
 
 func main() {
@@ -89,6 +90,7 @@ func printSettings(w io.Writer, cfg settings, version Version) {
 	_, _ = fmt.Fprintln(w, "输入参数:")
 	_, _ = fmt.Fprintf(w, "  mode=%s（运行模式）\n", cfg.mode)
 	_, _ = fmt.Fprintf(w, "  version=%s（版本号）\n", version.Tag)
+	_, _ = fmt.Fprintf(w, "  config_file=%s（配置文件）\n", cfg.configFile)
 	_, _ = fmt.Fprintf(w, "  workspace=%s（工作区）\n", cfg.workspace)
 	_, _ = fmt.Fprintf(w, "  out_file=%s（正文输出文件）\n", cfg.outFile)
 	_, _ = fmt.Fprintf(w, "  repo_url=%s（仓库地址）\n", cfg.repoURL)
@@ -109,19 +111,12 @@ func readSettings() (settings, Version, error) {
 		mode:           strings.TrimSpace(os.Getenv("INPUT_MODE")),
 		version:        strings.TrimSpace(os.Getenv("INPUT_VERSION")),
 		workspace:      getEnv("INPUT_WORKSPACE", getEnv("GITHUB_WORKSPACE", ".")),
-		outFile:        getEnv("INPUT_OUT_FILE", "release_body.md"),
-		repoURL:        firstEnv("INPUT_REPO_URL"),
-		downloadBase:   strings.TrimSpace(os.Getenv("INPUT_DOWNLOAD_BASE")),
-		stableURL:      strings.TrimSpace(os.Getenv("INPUT_STABLE_URL")),
-		commitURL:      strings.TrimSpace(os.Getenv("INPUT_COMMIT_URL")),
-		commit:         firstEnv("INPUT_COMMIT", "GITHUB_SHA"),
-		buildTime:      strings.TrimSpace(os.Getenv("INPUT_BUILD_TIME")),
-		artifactDir:    getEnv("INPUT_ARTIFACT_DIR", "dist"),
-		artifactLayout: getEnv("INPUT_ARTIFACT_LAYOUT", "single"),
+		outFile:        "release_body.md",
+		artifactDir:    "dist",
+		artifactLayout: "single",
 		changelogLimit: 50,
-	}
-	if cfg.repoURL == "" {
-		cfg.repoURL = githubRepositoryURL()
+		fetchTags:      true,
+		fetchHistory:   true,
 	}
 	var errs []string
 	if cfg.mode != modeChangelog && cfg.mode != modeRelease {
@@ -131,11 +126,60 @@ func readSettings() (settings, Version, error) {
 	if err != nil {
 		errs = append(errs, err.Error())
 	}
+	workspace, err := filepath.Abs(cfg.workspace)
+	if err != nil {
+		return settings{}, Version{}, fmt.Errorf("工作区路径无效: %w", err)
+	}
+	cfg.workspace = workspace
+
+	// 优先级：with 参数（INPUT_* 环境变量）> 配置文件 mode 细分 > 配置文件全局 > 内置默认值。
+	// 这里先合并配置文件，后面再用非空环境变量覆盖。
+	configFileValue := strings.TrimSpace(os.Getenv("INPUT_CONFIG_FILE"))
+	if err := mergeConfigFile(workspace, configFileValue, configFileValue != "", cfg.mode, &cfg); err != nil {
+		return settings{}, Version{}, err
+	}
+
+	if value := strings.TrimSpace(os.Getenv("INPUT_OUT_FILE")); value != "" {
+		cfg.outFile = value
+	}
+	if value := firstEnv("INPUT_REPO_URL"); value != "" {
+		cfg.repoURL = value
+	}
+	if value := strings.TrimSpace(os.Getenv("INPUT_DOWNLOAD_BASE")); value != "" {
+		cfg.downloadBase = value
+	}
+	if value := strings.TrimSpace(os.Getenv("INPUT_STABLE_URL")); value != "" {
+		cfg.stableURL = value
+	}
+	if value := strings.TrimSpace(os.Getenv("INPUT_COMMIT_URL")); value != "" {
+		cfg.commitURL = value
+	}
+	if value := strings.TrimSpace(os.Getenv("INPUT_COMMIT")); value != "" {
+		cfg.commit = value
+	}
+	if cfg.commit == "" {
+		cfg.commit = strings.TrimSpace(os.Getenv("GITHUB_SHA"))
+	}
+	if value := strings.TrimSpace(os.Getenv("INPUT_BUILD_TIME")); value != "" {
+		cfg.buildTime = value
+	}
+	if value := strings.TrimSpace(os.Getenv("INPUT_ARTIFACT_DIR")); value != "" {
+		cfg.artifactDir = value
+	}
+	if value := strings.TrimSpace(os.Getenv("INPUT_ARTIFACT_LAYOUT")); value != "" {
+		cfg.artifactLayout = value
+	}
+	if cfg.repoURL == "" {
+		cfg.repoURL = githubRepositoryURL()
+	}
 	if value := strings.TrimSpace(os.Getenv("INPUT_CHANGELOG_LIMIT")); value != "" {
 		cfg.changelogLimit, err = strconv.Atoi(value)
 		if err != nil || cfg.changelogLimit < 0 {
 			errs = append(errs, fmt.Sprintf("INPUT_CHANGELOG_LIMIT 必须是非负整数，当前值: %q", value))
 		}
+	}
+	if cfg.changelogLimit < 0 {
+		errs = append(errs, fmt.Sprintf("changelog_limit 必须是非负整数，当前值: %d", cfg.changelogLimit))
 	}
 	if cfg.artifactLayout != "single" && cfg.artifactLayout != "triplet" {
 		errs = append(errs, fmt.Sprintf("INPUT_ARTIFACT_LAYOUT 必须是 single / triplet，当前值: %q", cfg.artifactLayout))
@@ -147,11 +191,11 @@ func readSettings() (settings, Version, error) {
 		errs = append(errs, "INPUT_BUILD_TIME 不能包含换行")
 	}
 	var boolErr error
-	cfg.fetchTags, boolErr = parseBoolEnv("INPUT_FETCH_TAGS", true)
+	cfg.fetchTags, boolErr = parseBoolEnv("INPUT_FETCH_TAGS", cfg.fetchTags)
 	if boolErr != nil {
 		errs = append(errs, boolErr.Error())
 	}
-	cfg.fetchHistory, boolErr = parseBoolEnv("INPUT_FETCH_HISTORY", true)
+	cfg.fetchHistory, boolErr = parseBoolEnv("INPUT_FETCH_HISTORY", cfg.fetchHistory)
 	if boolErr != nil {
 		errs = append(errs, boolErr.Error())
 	}
@@ -171,11 +215,6 @@ func readSettings() (settings, Version, error) {
 	if len(errs) > 0 {
 		return settings{}, Version{}, fmt.Errorf("参数校验失败:\n  - %s", strings.Join(errs, "\n  - "))
 	}
-	workspace, err := filepath.Abs(cfg.workspace)
-	if err != nil {
-		return settings{}, Version{}, fmt.Errorf("工作区路径无效: %w", err)
-	}
-	cfg.workspace = workspace
 	cfg.outFile = resolveWorkspacePath(workspace, cfg.outFile)
 	cfg.artifactDir = resolveWorkspacePath(workspace, cfg.artifactDir)
 	cfg.repoURL = strings.TrimRight(cfg.repoURL, "/")

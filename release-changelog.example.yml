@@ -1,0 +1,22 @@
+# release-changelog 配置文件完整示例
+# 通过 with 的 config_file 指定路径，默认 .github/release-changelog.yml
+# 优先级：with 参数 > 对应 mode 细分配置 > 全局配置 > 内置默认值
+# 顶层键为全局配置（对所有模式生效），changelog / release 为模式细分配置
+
+# ---- 全局配置 ----
+out_file: release_body.md # 正文输出文件，相对 workspace
+changelog_limit: 50 # 每个分组最多列出的提交数；0 表示不展示具体条目
+fetch_tags: true # 是否尽力执行 git fetch --tags；失败只告警
+fetch_history: true # 是否尽力补全浅克隆历史
+
+# ---- changelog 模式细分 ----
+changelog:
+  out_file: LATEST_CHANGELOG.md
+  changelog_limit: 30
+
+# ---- release 模式细分 ----
+release:
+  out_file: release_body.md
+  repo_url: https://github.com/dtapps/release-changelog-action
+  artifact_dir: dist
+  artifact_layout: single # single：平台/架构表格；triplet：组件/平台/架构表格
