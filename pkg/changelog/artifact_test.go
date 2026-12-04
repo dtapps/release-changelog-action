@@ -1,4 +1,4 @@
-package main
+package changelog
 
 import (
 	"os"
@@ -28,7 +28,7 @@ func TestParseArtifact(t *testing.T) {
 		{"backend-linux-amd64.pkg.tar.zst", "Linux", "x86_64", ".pkg.tar.zst", "backend", ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			item := artifact{Name: tc.name}
+			item := Artifact{Name: tc.name}
 			if !parseArtifact(&item) {
 				t.Fatal("parseArtifact() rejected file")
 			}
@@ -38,7 +38,7 @@ func TestParseArtifact(t *testing.T) {
 		})
 	}
 	for _, name := range []string{"SHA256SUMS", "notes.md", "metadata.json", "binary"} {
-		if parseArtifact(&artifact{Name: name}) {
+		if parseArtifact(&Artifact{Name: name}) {
 			t.Errorf("parseArtifact(%q) should reject file", name)
 		}
 	}
@@ -95,14 +95,14 @@ func TestDescribeArtifact(t *testing.T) {
 		{"App-arm64.fpk", "飞牛 fnOS 应用包（应用中心 → 手动安装）"},
 		{"App-linux-amd64.tar.gz", "Linux 通用包（tar.gz，解压即用）"},
 	} {
-		item := artifact{Name: tc.name}
+		item := Artifact{Name: tc.name}
 		parseArtifact(&item)
 		if got := describeArtifact(item); got != tc.want {
 			t.Errorf("describeArtifact(%q) = %q, want %q", tc.name, got, tc.want)
 		}
 	}
 	t.Setenv("DESC_LINUX_DEB", "自定义 deb")
-	item := artifact{Name: "App_amd64.deb"}
+	item := Artifact{Name: "App_amd64.deb"}
 	parseArtifact(&item)
 	if got := describeArtifact(item); got != "自定义 deb" {
 		t.Fatalf("override = %q", got)
@@ -126,23 +126,23 @@ func TestBuildRelease(t *testing.T) {
 	writeArtifact(t, dir, "App-linux-amd64.tar.gz", strings.Repeat("x", 2048))
 	writeArtifact(t, dir, "App-windows-amd64.exe.zip", "x")
 	writeArtifact(t, dir, "SHA256SUMS", "sum")
-	repo := &fakeRepository{tags: []string{"v1.0.0"}, commits: []commit{{SHA: strings.Repeat("a", 40), Short: "aaaaaaa", Subject: "feat: 新功能", Author: "dtapps"}}}
-	version, _ := parseVersion("v1.1.0-rc.1")
-	cfg := settings{
-		workspace: dir, outFile: filepath.Join(dir, "release_body.md"), artifactDir: dir,
-		repoURL: "https://github.com/dtapps/app", commitURL: "https://github.com/dtapps/app/commit",
-		downloadBase: "https://github.com/dtapps/app/releases/download/v1.1.0-rc.1",
-		stableURL:    "https://github.com/dtapps/app/releases", artifactLayout: "single", changelogLimit: 50,
-		buildTime: "2026-11-28T00:00:00Z",
+	repo := &fakeRepository{tags: []string{"v1.0.0"}, commits: []Commit{{SHA: strings.Repeat("a", 40), Short: "aaaaaaa", Subject: "feat: 新功能", Author: "dtapps"}}}
+	version, _ := ParseVersion("v1.1.0-rc.1")
+	options := Options{
+		ArtifactDir: dir,
+		RepoURL:     "https://github.com/dtapps/app", CommitURL: "https://github.com/dtapps/app/commit",
+		DownloadBase: "https://github.com/dtapps/app/releases/download/v1.1.0-rc.1",
+		StableURL:    "https://github.com/dtapps/app/releases", ArtifactLayout: "single", ChangelogLimit: 50,
+		BuildTime: "2026-11-28T00:00:00Z",
 	}
-	result, err := buildRelease(repo, version, cfg)
+	result, err := BuildRelease(repo, version, options)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if result.ArtifactCount != 2 || result.CommitCount != 1 || !result.HasChecksums || result.PreviousTag != "v1.0.0" {
 		t.Fatalf("result = %+v", result)
 	}
-	body, err := renderRelease(result)
+	body, err := RenderRelease(result)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -179,16 +179,16 @@ func TestBuildReleaseFormatsProvidedBuildTime(t *testing.T) {
 			t.Setenv("TZ", tc.timezone)
 			dir := t.TempDir()
 			writeArtifact(t, dir, "App-linux-amd64.tar.gz", "x")
-			version, _ := parseVersion("v1.0.0")
-			cfg := settings{
-				workspace: dir, outFile: filepath.Join(dir, "release_body.md"), artifactDir: dir,
-				artifactLayout: "single", changelogLimit: 50, buildTime: tc.input,
+			version, _ := ParseVersion("v1.0.0")
+			options := Options{
+				ArtifactDir:    dir,
+				ArtifactLayout: "single", ChangelogLimit: 50, BuildTime: tc.input,
 			}
-			repo := &fakeRepository{commits: []commit{{SHA: strings.Repeat("a", 40), Short: "aaaaaaa", Subject: "feat: test", Author: "dtapps"}}}
-			result, err := buildRelease(repo, version, cfg)
+			repo := &fakeRepository{commits: []Commit{{SHA: strings.Repeat("a", 40), Short: "aaaaaaa", Subject: "feat: test", Author: "dtapps"}}}
+			result, err := BuildRelease(repo, version, options)
 			if tc.wantErr {
 				if err == nil {
-					t.Fatal("buildRelease() should reject invalid build time")
+					t.Fatal("BuildRelease() should reject invalid build time")
 				}
 				return
 			}
@@ -198,7 +198,7 @@ func TestBuildReleaseFormatsProvidedBuildTime(t *testing.T) {
 			if result.BuildTime != tc.want {
 				t.Fatalf("BuildTime = %q, want %q", result.BuildTime, tc.want)
 			}
-			body, err := renderRelease(result)
+			body, err := RenderRelease(result)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -226,13 +226,13 @@ func TestBuildReleaseDefaultBuildTimeUsesLocalTimezone(t *testing.T) {
 			t.Setenv("TZ", tc.timezone)
 			dir := t.TempDir()
 			writeArtifact(t, dir, "App-linux-amd64.tar.gz", "x")
-			version, _ := parseVersion("v1.0.0")
-			cfg := settings{
-				workspace: dir, outFile: filepath.Join(dir, "release_body.md"), artifactDir: dir,
-				artifactLayout: "single", changelogLimit: 50,
+			version, _ := ParseVersion("v1.0.0")
+			options := Options{
+				ArtifactDir:    dir,
+				ArtifactLayout: "single", ChangelogLimit: 50,
 			}
 			before := time.Now().In(tc.location)
-			result, err := buildRelease(&fakeRepository{}, version, cfg)
+			result, err := BuildRelease(&fakeRepository{}, version, options)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -256,13 +256,13 @@ func TestBuildReleaseDefaultBuildTimeUsesLocalTimezone(t *testing.T) {
 }
 
 func TestRenderReleaseTripletAndNoChecksums(t *testing.T) {
-	version, _ := parseVersion("v1.0.0")
-	result := generateResult{
+	version, _ := ParseVersion("v1.0.0")
+	result := Result{
 		Version: version, Changelog: "首次发布", BuildTime: "2026-11-28 00:00:00 +00:00 (UTC)",
 		ArtifactLayout: "triplet", DownloadBase: "https://example.com/dl", ArtifactCount: 1,
-		Artifacts: []artifact{{Name: "backend-linux-amd64.tar.gz", Platform: "Linux", Arch: "x86_64", Component: "backend", Ext: ".tar.gz", App: "backend"}},
+		Artifacts: []Artifact{{Name: "backend-linux-amd64.tar.gz", Platform: "Linux", Arch: "x86_64", Component: "backend", Ext: ".tar.gz", App: "backend"}},
 	}
-	body, err := renderRelease(result)
+	body, err := RenderRelease(result)
 	if err != nil {
 		t.Fatal(err)
 	}

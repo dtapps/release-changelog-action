@@ -1,4 +1,4 @@
-package main
+package changelog
 
 import (
 	"fmt"
@@ -8,7 +8,8 @@ import (
 	"strings"
 )
 
-type artifact struct {
+// Artifact 表示一个可发布的产物文件。
+type Artifact struct {
 	Name      string
 	Path      string
 	Size      int64
@@ -20,17 +21,17 @@ type artifact struct {
 	App       string
 }
 
-func listArtifacts(dir, layout string) ([]artifact, error) {
+func listArtifacts(dir, layout string) ([]Artifact, error) {
 	entries, err := os.ReadDir(dir)
 	if err != nil {
 		return nil, fmt.Errorf("读取产物目录失败: %w", err)
 	}
-	var artifacts []artifact
+	var artifacts []Artifact
 	for _, entry := range entries {
 		if entry.IsDir() {
 			continue
 		}
-		item := artifact{Name: entry.Name(), Path: filepath.Join(dir, entry.Name())}
+		item := Artifact{Name: entry.Name(), Path: filepath.Join(dir, entry.Name())}
 		if !parseArtifact(&item) {
 			continue
 		}
@@ -63,7 +64,7 @@ func listArtifacts(dir, layout string) ([]artifact, error) {
 	return artifacts, nil
 }
 
-func parseArtifact(item *artifact) bool {
+func parseArtifact(item *Artifact) bool {
 	name := item.Name
 	for _, ext := range []string{".pkg.tar.zst", ".exe.zip", ".tar.gz", ".AppImage", ".deb", ".rpm", ".apk", ".ipk", ".fpk", ".zip", ".exe"} {
 		if strings.HasSuffix(name, ext) {
@@ -161,7 +162,7 @@ func formatSize(size int64) string {
 	}
 }
 
-func describeArtifact(item artifact) string {
+func describeArtifact(item Artifact) string {
 	key := item.Platform + ":" + item.Kind + ":" + item.Ext
 	defaults := map[string]string{
 		"macOS::.zip":            "DESC_MACOS_ZIP",

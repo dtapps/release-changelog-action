@@ -1,4 +1,4 @@
-package main
+package changelog
 
 import "testing"
 
@@ -17,24 +17,24 @@ func TestParseVersion(t *testing.T) {
 		{"V20261202164234", "v20261202164234", "stable", false},
 	} {
 		t.Run(tc.input, func(t *testing.T) {
-			got, err := parseVersion(tc.input)
+			got, err := ParseVersion(tc.input)
 			if err != nil {
 				t.Fatal(err)
 			}
 			if got.Tag != tc.tag || got.Channel != tc.channel || got.Prerelease != tc.pre {
-				t.Fatalf("parseVersion() = %+v", got)
+				t.Fatalf("ParseVersion() = %+v", got)
 			}
 		})
 	}
 	for _, input := range []string{"", "nightly", "v1.2", "v1.2.3-rc1", "v1.2.3;rm", "v2026120216423", "v202612021642345"} {
-		if _, err := parseVersion(input); err == nil {
-			t.Errorf("parseVersion(%q) should fail", input)
+		if _, err := ParseVersion(input); err == nil {
+			t.Errorf("ParseVersion(%q) should fail", input)
 		}
 	}
 }
 
 func TestPreviousTag(t *testing.T) {
-	current, _ := parseVersion("v1.2.3")
+	current, _ := ParseVersion("v1.2.3")
 	for _, tc := range []struct {
 		name string
 		tags []string
@@ -48,19 +48,19 @@ func TestPreviousTag(t *testing.T) {
 		{"current only", []string{"v1.2.3"}, ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			got, err := previousTag(current, tc.tags)
+			got, err := PreviousTag(current, tc.tags)
 			if err != nil || got != tc.want {
-				t.Fatalf("previousTag() = %q, %v; want %q", got, err, tc.want)
+				t.Fatalf("PreviousTag() = %q, %v; want %q", got, err, tc.want)
 			}
 		})
 	}
 }
 
 func TestPreviousTagUsesNumericStableOrder(t *testing.T) {
-	current, _ := parseVersion("v2.0.0")
-	got, err := previousTag(current, []string{"v1.2.2", "v1.10.0", "v1.9.9"})
+	current, _ := ParseVersion("v2.0.0")
+	got, err := PreviousTag(current, []string{"v1.2.2", "v1.10.0", "v1.9.9"})
 	if err != nil || got != "v1.10.0" {
-		t.Fatalf("previousTag() = %q, %v", got, err)
+		t.Fatalf("PreviousTag() = %q, %v", got, err)
 	}
 }
 
@@ -83,34 +83,34 @@ func TestPreviousTagChannels(t *testing.T) {
 		{"v1.0.8", []string{"v1.0.8-nightly.20261201", "v1.0.7"}, "v1.0.7"},
 	} {
 		t.Run(tc.version, func(t *testing.T) {
-			current, _ := parseVersion(tc.version)
-			got, err := previousTag(current, tc.tags)
+			current, _ := ParseVersion(tc.version)
+			got, err := PreviousTag(current, tc.tags)
 			if err != nil || got != tc.want {
-				t.Fatalf("previousTag() = %q, %v; want %q", got, err, tc.want)
+				t.Fatalf("PreviousTag() = %q, %v; want %q", got, err, tc.want)
 			}
 		})
 	}
 }
 
 func TestPreviousTagTimestampVersion(t *testing.T) {
-	current, _ := parseVersion("v20261202164234")
-	got, err := previousTag(current, []string{"v20261201120000", "v20261202100000", "v20261203000000"})
+	current, _ := ParseVersion("v20261202164234")
+	got, err := PreviousTag(current, []string{"v20261201120000", "v20261202100000", "v20261203000000"})
 	if err != nil || got != "v20261202100000" {
-		t.Fatalf("previousTag() = %q, %v; want v20261202100000", got, err)
+		t.Fatalf("PreviousTag() = %q, %v; want v20261202100000", got, err)
 	}
 }
 
 func TestPreviousTagTimestampFallsBackToStableSemver(t *testing.T) {
-	current, _ := parseVersion("v20261202164234")
-	got, err := previousTag(current, []string{"v1.2.2", "v1.10.0", "v1.9.9"})
+	current, _ := ParseVersion("v20261202164234")
+	got, err := PreviousTag(current, []string{"v1.2.2", "v1.10.0", "v1.9.9"})
 	if err != nil || got != "v1.10.0" {
-		t.Fatalf("previousTag() = %q, %v; want v1.10.0", got, err)
+		t.Fatalf("PreviousTag() = %q, %v; want v1.10.0", got, err)
 	}
 }
 
 func TestPreviousTagErrorsWhenNoOlderBase(t *testing.T) {
-	current, _ := parseVersion("v2.0.0-rc.1")
-	if _, err := previousTag(current, []string{"v2.0.0", "v3.0.0"}); err == nil {
+	current, _ := ParseVersion("v2.0.0-rc.1")
+	if _, err := PreviousTag(current, []string{"v2.0.0", "v3.0.0"}); err == nil {
 		t.Fatal("expected error instead of reporting first release")
 	}
 }
@@ -131,10 +131,10 @@ func TestCompareVersions(t *testing.T) {
 		{"v20261202164234", "v20261202100000", 1},
 		{"v20261202164234", "v1.2.3", 1},
 	} {
-		a, _ := parseVersion(tc.a)
-		b, _ := parseVersion(tc.b)
-		if got := compareVersions(a, b); got != tc.want {
-			t.Errorf("compareVersions(%s, %s) = %d, want %d", tc.a, tc.b, got, tc.want)
+		a, _ := ParseVersion(tc.a)
+		b, _ := ParseVersion(tc.b)
+		if got := CompareVersions(a, b); got != tc.want {
+			t.Errorf("CompareVersions(%s, %s) = %d, want %d", tc.a, tc.b, got, tc.want)
 		}
 	}
 }

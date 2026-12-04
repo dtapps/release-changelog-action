@@ -1,4 +1,4 @@
-package main
+package changelog
 
 import (
 	"errors"
@@ -9,7 +9,7 @@ import (
 
 type fakeRepository struct {
 	tags       []string
-	commits    []commit
+	commits    []Commit
 	logBase    string
 	noMerges   bool
 	logCalls   int
@@ -26,7 +26,7 @@ func (f *fakeRepository) FetchTags() error {
 	return f.fetchErr
 }
 func (f *fakeRepository) FetchHistory(io.Writer) {}
-func (f *fakeRepository) Log(base string, noMerges bool) ([]commit, error) {
+func (f *fakeRepository) Log(base string, noMerges bool) ([]Commit, error) {
 	f.logBase = base
 	f.noMerges = noMerges
 	f.logCalls++
@@ -41,7 +41,7 @@ func TestGroupNamePassesThroughUnknownType(t *testing.T) {
 
 func TestBuildChangelogFirstRelease(t *testing.T) {
 	repo := &fakeRepository{}
-	version, _ := parseVersion("v1.0.0")
+	version, _ := ParseVersion("v1.0.0")
 	body, base, count, err := buildChangelog(repo, version, "", "", 50, "")
 	if err != nil || body != "首次发布" || base != "" || count != 0 || repo.logCalls != 0 {
 		t.Fatalf("buildChangelog() = %q, %q, %d, %v", body, base, count, err)
@@ -50,7 +50,7 @@ func TestBuildChangelogFirstRelease(t *testing.T) {
 
 func TestBuildChangelogFirstReleaseCustomText(t *testing.T) {
 	repo := &fakeRepository{}
-	version, _ := parseVersion("v1.0.0")
+	version, _ := ParseVersion("v1.0.0")
 	body, _, _, err := buildChangelog(repo, version, "", "", 50, "🎉 这是第一个版本，感谢支持！")
 	if err != nil || body != "🎉 这是第一个版本，感谢支持！" {
 		t.Fatalf("buildChangelog() = %q, %v", body, err)
@@ -59,7 +59,7 @@ func TestBuildChangelogFirstReleaseCustomText(t *testing.T) {
 
 func TestBuildChangelogFallsBackToMergeCommits(t *testing.T) {
 	repo := &fakeRepository{tags: []string{"v1.0.0"}}
-	version, _ := parseVersion("v1.0.1")
+	version, _ := ParseVersion("v1.0.1")
 	body, base, count, err := buildChangelog(repo, version, "", "", 50, "")
 	if err != nil || base != "v1.0.0" || count != 0 || repo.logCalls != 2 {
 		t.Fatalf("buildChangelog() = %q, %q, %d, %v; repo=%+v", body, base, count, err, repo)
@@ -72,9 +72,9 @@ func TestBuildChangelogFallsBackToMergeCommits(t *testing.T) {
 func TestBuildChangelogUsesSelectedBase(t *testing.T) {
 	repo := &fakeRepository{
 		tags:    []string{"v1.0.0", "v1.1.0-rc.1", "v1.1.0-beta.9"},
-		commits: []commit{{SHA: strings.Repeat("b", 40), Short: "bbbbbbb", Subject: "fix(core): 修复问题", Author: "dtapps"}},
+		commits: []Commit{{SHA: strings.Repeat("b", 40), Short: "bbbbbbb", Subject: "fix(core): 修复问题", Author: "dtapps"}},
 	}
-	version, _ := parseVersion("v1.1.0-rc.2")
+	version, _ := ParseVersion("v1.1.0-rc.2")
 	body, base, count, err := buildChangelog(repo, version, "https://github.com/dtapps/app", "https://github.com/dtapps/app/commit", 50, "")
 	if err != nil || base != "v1.1.0-rc.1" || count != 1 || repo.logBase != base {
 		t.Fatalf("buildChangelog() = %q, %q, %d, %v", body, base, count, err)
@@ -85,7 +85,7 @@ func TestBuildChangelogUsesSelectedBase(t *testing.T) {
 }
 
 func TestBuildChangelogPropagatesFailures(t *testing.T) {
-	version, _ := parseVersion("v1.0.1")
+	version, _ := ParseVersion("v1.0.1")
 	if _, _, _, err := buildChangelog(&fakeRepository{listErr: errors.New("tags failed")}, version, "", "", 50, ""); err == nil {
 		t.Fatal("expected list error")
 	}
@@ -95,7 +95,7 @@ func TestBuildChangelogPropagatesFailures(t *testing.T) {
 }
 
 func TestRenderChangelogSortsGroupsAndLimitsPerGroup(t *testing.T) {
-	commits := []commit{
+	commits := []Commit{
 		{SHA: "1", Short: "1111111", Subject: "test: z", Author: "a"},
 		{SHA: "2", Short: "2222222", Subject: "feat(api): z", Author: "b"},
 		{SHA: "3", Short: "3333333", Subject: "feat(api): a", Author: "c"},
@@ -121,7 +121,7 @@ func TestRenderChangelogSortsGroupsAndLimitsPerGroup(t *testing.T) {
 }
 
 func TestRenderChangelogFormatMatchesAngularPreset(t *testing.T) {
-	commits := []commit{
+	commits := []Commit{
 		{SHA: "a1", Short: "a1a1a1a", Subject: "feat(api): 添加登录页", Author: "张三"},
 		{SHA: "b2", Short: "b2b2b2b", Subject: "fix: 修复启动崩溃", Author: "李四", Body: "Closes #456"},
 		{SHA: "c3", Short: "c3c3c3c", Subject: "fix: 修复导出失败", Author: "王五", Body: "PR-URL: #789"},

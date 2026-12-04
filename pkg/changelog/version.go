@@ -1,4 +1,4 @@
-package main
+package changelog
 
 import (
 	"fmt"
@@ -7,6 +7,7 @@ import (
 	"strings"
 )
 
+// Version 表示解析后的版本号。
 type Version struct {
 	Tag        string
 	Core       [3]*big.Int
@@ -22,6 +23,11 @@ var (
 	timestampTagPattern     = regexp.MustCompile(`^v([0-9]{14})$`)
 	commitPattern           = regexp.MustCompile(`^[0-9a-f]{40}$`)
 )
+
+// ValidCommit 判断字符串是否为 40 位小写十六进制提交 SHA。
+func ValidCommit(value string) bool {
+	return commitPattern.MatchString(value)
+}
 
 // channelRanks 定义预发布渠道的成熟度顺序，数值越大越接近正式版。
 var channelRanks = map[string]int{"alpha": 1, "beta": 2, "rc": 3, "nightly": 4}
@@ -40,14 +46,15 @@ func timestampVersion(tag, digits string) Version {
 	}
 }
 
-func parseVersion(input string) (Version, error) {
+// ParseVersion 解析版本号，支持 vX.Y.Z、vX.Y.Z-rc.N / -beta.N / -alpha.N / -nightly.N 以及 vYYYYMMDDHHmmss。
+func ParseVersion(input string) (Version, error) {
 	trimmed := strings.TrimSpace(input)
 	match := versionPattern.FindStringSubmatch(trimmed)
 	if match == nil {
 		if timestamp := timestampVersionPattern.FindStringSubmatch(trimmed); timestamp != nil {
 			return timestampVersion("v"+timestamp[1], timestamp[1]), nil
 		}
-		return Version{}, fmt.Errorf("INPUT_VERSION 必须是 vX.Y.Z / vX.Y.Z-rc.N / -beta.N / -alpha.N / -nightly.YYYYMMDD / vYYYYMMDDHHmmss，当前值: %q", input)
+		return Version{}, fmt.Errorf("版本号必须是 vX.Y.Z / vX.Y.Z-rc.N / -beta.N / -alpha.N / -nightly.YYYYMMDD / vYYYYMMDDHHmmss，当前值: %q", input)
 	}
 	version := Version{Tag: "v" + strings.TrimPrefix(strings.TrimPrefix(trimmed, "v"), "V"), Channel: "stable", PreNumber: new(big.Int)}
 	for i := range version.Core {
@@ -63,7 +70,8 @@ func parseVersion(input string) (Version, error) {
 	return version, nil
 }
 
-func parseTag(tag string) (Version, bool) {
+// ParseTag 解析 Git Tag；无法识别时第二个返回值为 false。
+func ParseTag(tag string) (Version, bool) {
 	match := tagPattern.FindStringSubmatch(tag)
 	if match == nil {
 		if timestamp := timestampTagPattern.FindStringSubmatch(tag); timestamp != nil {
@@ -85,7 +93,8 @@ func parseTag(tag string) (Version, bool) {
 	return version, true
 }
 
-func compareVersions(a, b Version) int {
+// CompareVersions 比较两个版本，a 小于 b 返回负数，相等返回 0，大于返回正数。
+func CompareVersions(a, b Version) int {
 	for i := range a.Core {
 		if cmp := a.Core[i].Cmp(b.Core[i]); cmp != 0 {
 			return cmp
@@ -133,23 +142,24 @@ func latestTagOfChannel(candidates []Version, channel string) string {
 		if candidate.Channel != channel {
 			continue
 		}
-		if tag == "" || compareVersions(candidate, latest) > 0 {
+		if tag == "" || CompareVersions(candidate, latest) > 0 {
 			tag, latest = candidate.Tag, candidate
 		}
 	}
 	return tag
 }
 
-func previousTag(current Version, tags []string) (string, error) {
+// PreviousTag 返回早于当前版本的上一个基准 Tag；没有更早版本时返回空字符串。
+func PreviousTag(current Version, tags []string) (string, error) {
 	var earlier []Version
 	others := 0
 	for _, tag := range tags {
-		candidate, ok := parseTag(tag)
+		candidate, ok := ParseTag(tag)
 		if !ok || candidate.Tag == current.Tag {
 			continue
 		}
 		others++
-		if compareVersions(candidate, current) >= 0 {
+		if CompareVersions(candidate, current) >= 0 {
 			continue
 		}
 		earlier = append(earlier, candidate)

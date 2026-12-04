@@ -2,11 +2,44 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/dtapps/release-changelog-action/pkg/changelog"
 )
+
+// runGitCmd 在指定目录执行 git 命令，用于搭建临时测试仓库。
+func runGitCmd(t *testing.T, dir string, args ...string) string {
+	t.Helper()
+	command := exec.CommandContext(context.Background(), "git", args...) // #nosec G204 -- 测试辅助固定执行 git 子命令，参数由测试代码构造。
+	command.Dir = dir
+	command.Env = append(os.Environ(),
+		"GIT_AUTHOR_NAME=tester", "GIT_AUTHOR_EMAIL=tester@example.com",
+		"GIT_COMMITTER_NAME=tester", "GIT_COMMITTER_EMAIL=tester@example.com",
+		"GIT_TERMINAL_PROMPT=0")
+	var stdout, stderr bytes.Buffer
+	command.Stdout = &stdout
+	command.Stderr = &stderr
+	if err := command.Run(); err != nil {
+		t.Fatalf("git %s: %v: %s", strings.Join(args, " "), err, stderr.String())
+	}
+	return stdout.String()
+}
+
+// newTestRepo 创建一个带 v1.2.2 Tag 和一个 feat 提交的临时 Git 仓库。
+func newTestRepo(t *testing.T) string {
+	t.Helper()
+	dir := t.TempDir()
+	runGitCmd(t, "", "init", "-q", "--initial-branch=main", dir)
+	runGitCmd(t, dir, "commit", "-q", "--allow-empty", "-m", "chore: init")
+	runGitCmd(t, dir, "tag", "v1.2.2")
+	runGitCmd(t, dir, "commit", "-q", "--allow-empty", "-m", "feat: add demo")
+	return dir
+}
 
 func clearInputEnv(t *testing.T) {
 	t.Helper()
@@ -47,7 +80,7 @@ func TestPrintSettings(t *testing.T) {
 		fetchTags:      true,
 		fetchHistory:   true,
 	}
-	version, _ := parseVersion("v1.2.3")
+	version, _ := changelog.ParseVersion("v1.2.3")
 	var output bytes.Buffer
 	printSettings(&output, cfg, version)
 	for _, want := range []string{
@@ -77,7 +110,7 @@ func TestPrintSettingsEscapesMultilineFirstRelease(t *testing.T) {
 		fetchHistory:   true,
 		firstRelease:   "第一行\n第二行",
 	}
-	version, _ := parseVersion("v1.2.3")
+	version, _ := changelog.ParseVersion("v1.2.3")
 	var output bytes.Buffer
 	printSettings(&output, cfg, version)
 	// 多行文案应以 %q 形式转义为单行日志，换行符显示为 \n 且不产生额外裸行。
@@ -305,24 +338,25 @@ func TestReadSettingsRejectsUnsafeURLs(t *testing.T) {
 
 func TestWriteResultAndOutputs(t *testing.T) {
 	clearInputEnv(t)
-	version, _ := parseVersion("v1.2.3")
+	version, _ := changelog.ParseVersion("v1.2.3")
 	dir := t.TempDir()
-	result := generateResult{Version: version, OutFile: filepath.Join(dir, "body.md"), Changelog: "首次发布", ChangelogOnly: true, BuildTime: "2026-11-28 00:00:00 UTC"}
-	if err := os.WriteFile(result.OutFile, []byte("old"), 0o600); err != nil {
+	outFile := filepath.Join(dir, "body.md")
+	result := changelog.Result{Version: version, Changelog: "首次发布", BuildTime: "2026-11-28 00:00:00 UTC"}
+	if err := os.WriteFile(outFile, []byte("old"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	var stdout bytes.Buffer
-	if err := writeResult(result, &stdout); err != nil {
+	if err := writeResult(outFile, result, true, &stdout); err != nil {
 		t.Fatal(err)
 	}
-	body, err := os.ReadFile(result.OutFile)
+	body, err := os.ReadFile(outFile) // #nosec G304 -- 路径来自 t.TempDir()。
 	if err != nil {
 		t.Fatal(err)
 	}
 	if string(body) != "首次发布\n" || !strings.HasPrefix(stdout.String(), "首次发布\n") {
 		t.Fatalf("body = %q, stdout = %q", body, stdout.String())
 	}
-	info, err := os.Stat(result.OutFile)
+	info, err := os.Stat(outFile)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -37,11 +37,12 @@ func TestReadSettingsConfigFilePriority(t *testing.T) {
 	// with 参数（INPUT_*）> 配置文件
 	t.Setenv("INPUT_OUT_FILE", "from_env.md")
 	t.Setenv("INPUT_CHANGELOG_LIMIT", "10")
-	t.Setenv("INPUT_FIRST_RELEASE", "来自 with 参数的首次发布文案")
+	t.Setenv("INPUT_FIRST_RELEASE", "  来自 with 参数的首次发布文案  ")
 	cfg, _, err = readSettings()
 	if err != nil {
 		t.Fatal(err)
 	}
+	// 环境变量读取后统一 TrimSpace，与配置文件路径的处理一致
 	if cfg.outFile != filepath.Join(workspace, "from_env.md") || cfg.changelogLimit != 10 || cfg.firstRelease != "来自 with 参数的首次发布文案" {
 		t.Fatalf("cfg = %+v", cfg)
 	}

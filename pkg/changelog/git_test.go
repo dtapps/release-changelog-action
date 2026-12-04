@@ -1,4 +1,4 @@
-package main
+package changelog
 
 import (
 	"bytes"
@@ -41,7 +41,7 @@ func newTestRepo(t *testing.T) string {
 }
 
 func TestGitRepositoryListTags(t *testing.T) {
-	repo := newGitRepository(newTestRepo(t))
+	repo := NewGitRepository(newTestRepo(t))
 	tags, err := repo.ListTags()
 	if err != nil {
 		t.Fatal(err)
@@ -54,7 +54,7 @@ func TestGitRepositoryListTags(t *testing.T) {
 func TestGitRepositoryListTagsEmpty(t *testing.T) {
 	dir := t.TempDir()
 	runGitCmd(t, "", "init", "-q", "--initial-branch=main", dir)
-	repo := newGitRepository(dir)
+	repo := NewGitRepository(dir)
 	tags, err := repo.ListTags()
 	if err != nil || tags != nil {
 		t.Fatalf("ListTags() = %v, %v", tags, err)
@@ -63,7 +63,7 @@ func TestGitRepositoryListTagsEmpty(t *testing.T) {
 
 func TestGitRepositoryHeadCommit(t *testing.T) {
 	dir := newTestRepo(t)
-	repo := newGitRepository(dir)
+	repo := NewGitRepository(dir)
 	head, err := repo.HeadCommit()
 	if err != nil {
 		t.Fatal(err)
@@ -76,7 +76,7 @@ func TestGitRepositoryHeadCommit(t *testing.T) {
 
 func TestGitRepositoryLog(t *testing.T) {
 	dir := newTestRepo(t)
-	repo := newGitRepository(dir)
+	repo := NewGitRepository(dir)
 	commits, err := repo.Log("v1.2.2", true)
 	if err != nil {
 		t.Fatal(err)
@@ -91,7 +91,7 @@ func TestGitRepositoryLog(t *testing.T) {
 }
 
 func TestGitRepositoryLogMissingBase(t *testing.T) {
-	repo := newGitRepository(newTestRepo(t))
+	repo := NewGitRepository(newTestRepo(t))
 	if _, err := repo.Log("v9.9.9", true); err == nil || !strings.Contains(err.Error(), "git log 失败") {
 		t.Fatalf("err = %v", err)
 	}
@@ -100,14 +100,14 @@ func TestGitRepositoryLogMissingBase(t *testing.T) {
 func TestGitRepositoryFetchTagsWithInvalidRemote(t *testing.T) {
 	dir := newTestRepo(t)
 	runGitCmd(t, dir, "remote", "add", "origin", "/nonexistent/repo.git")
-	repo := newGitRepository(dir)
+	repo := NewGitRepository(dir)
 	if err := repo.FetchTags(); err == nil || !strings.Contains(err.Error(), "git fetch 失败") {
 		t.Fatalf("err = %v", err)
 	}
 }
 
 func TestGitRepositoryFetchHistoryNonShallow(t *testing.T) {
-	repo := newGitRepository(newTestRepo(t))
+	repo := NewGitRepository(newTestRepo(t))
 	var stderr bytes.Buffer
 	repo.FetchHistory(&stderr) // 非浅克隆：不应输出任何提示
 	if stderr.Len() != 0 {
@@ -119,7 +119,7 @@ func TestGitRepositoryFetchHistoryShallowClone(t *testing.T) {
 	dir := newTestRepo(t)
 	shallow := filepath.Join(t.TempDir(), "shallow")
 	runGitCmd(t, "", "clone", "-q", "--depth", "1", "file://"+dir, shallow)
-	repo := newGitRepository(shallow)
+	repo := NewGitRepository(shallow)
 	tags, err := repo.ListTags()
 	if err != nil {
 		t.Fatal(err)
@@ -142,7 +142,7 @@ func TestGitRepositoryFetchHistoryShallowClone(t *testing.T) {
 }
 
 func TestGitRepositoryInvalidWorkspace(t *testing.T) {
-	repo := newGitRepository(t.TempDir() + "/missing")
+	repo := NewGitRepository(t.TempDir() + "/missing")
 	if _, err := repo.ListTags(); err == nil || !strings.Contains(err.Error(), "git tag 失败") {
 		t.Fatalf("err = %v", err)
 	}
@@ -150,7 +150,7 @@ func TestGitRepositoryInvalidWorkspace(t *testing.T) {
 
 func TestGitRepositoryRunTimeoutKeepsArgs(t *testing.T) {
 	// run 失败信息包含首个子命令名，覆盖错误路径的格式化逻辑。
-	repo := newGitRepository(t.TempDir())
+	repo := NewGitRepository(t.TempDir())
 	_, err := repo.run("rev-parse", "--verify", "HEAD^{commit}")
 	if err == nil {
 		t.Fatal("run() should fail in empty repo")

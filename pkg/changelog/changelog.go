@@ -1,4 +1,4 @@
-package main
+package changelog
 
 import (
 	"fmt"
@@ -7,7 +7,8 @@ import (
 	"strings"
 )
 
-type commit struct {
+// Commit 表示一条 Git 提交记录。
+type Commit struct {
 	SHA     string
 	Short   string
 	Subject string
@@ -45,11 +46,27 @@ var referencePattern = regexp.MustCompile(`([\w\-./]*)#(\d+)`)
 // 主题中的 @ 用户名链接化（仅小写用户名，与 cnbcool/changelog 行为一致）。
 var mentionPattern = regexp.MustCompile(`\B@([a-z0-9](?:-?[a-z0-9/]){0,38})`)
 
-func parseCommits(output string) []commit {
+// BuildChangelog 生成从上一个基准 Tag 到当前版本的更新内容。
+func BuildChangelog(repo Repository, version Version, options Options) (Result, error) {
+	body, base, count, err := buildChangelog(repo, version, options.RepoURL, options.CommitURL, options.ChangelogLimit, options.FirstRelease)
+	if err != nil {
+		return Result{}, err
+	}
+	return Result{
+		Version:     version,
+		Changelog:   body,
+		PreviousTag: base,
+		CommitCount: count,
+		RepoURL:     options.RepoURL,
+		CommitURL:   options.CommitURL,
+	}, nil
+}
+
+func parseCommits(output string) []Commit {
 	fields := strings.Split(output, "\x00")
-	var commits []commit
+	var commits []Commit
 	for i := 0; i+4 < len(fields); i += 5 {
-		record := commit{
+		record := Commit{
 			SHA:     strings.TrimSpace(fields[i]),
 			Short:   strings.TrimSpace(fields[i+1]),
 			Subject: fields[i+2],
@@ -63,12 +80,12 @@ func parseCommits(output string) []commit {
 	return commits
 }
 
-func buildChangelog(repo repository, version Version, repoURL, commitURL string, limit int, firstRelease string) (string, string, int, error) {
+func buildChangelog(repo Repository, version Version, repoURL, commitURL string, limit int, firstRelease string) (string, string, int, error) {
 	tags, err := repo.ListTags()
 	if err != nil {
 		return "", "", 0, fmt.Errorf("读取 Git Tag 失败: %w", err)
 	}
-	base, err := previousTag(version, tags)
+	base, err := PreviousTag(version, tags)
 	if err != nil {
 		return "", "", 0, err
 	}
@@ -101,7 +118,7 @@ func firstReleaseBody(firstRelease string) string {
 	return "首次发布"
 }
 
-func renderChangelog(commits []commit, base, repoURL, commitURL string, limit int) (string, error) {
+func renderChangelog(commits []Commit, base, repoURL, commitURL string, limit int) (string, error) {
 	entries := make([]changelogEntry, 0, len(commits))
 	notes := make([]breakingNote, 0)
 	for _, item := range commits {
@@ -166,7 +183,7 @@ func renderChangelog(commits []commit, base, repoURL, commitURL string, limit in
 	return body.String(), nil
 }
 
-func makeChangelogEntry(item commit, repoURL, commitURL string) changelogEntry {
+func makeChangelogEntry(item Commit, repoURL, commitURL string) changelogEntry {
 	typeName, scope, description := parseCommitSubject(item.Subject)
 	group := groupName(typeName)
 	if revertPattern.MatchString(item.Subject + "\n" + item.Body) {
@@ -236,7 +253,7 @@ func groupName(typeName string) string {
 
 // collectBreakingNotes 扫描提交正文里的 BREAKING CHANGE 说明。
 // 起始行之后、直到出现新的说明行或 #数字 引用前的行，都追加到同一条说明里。
-func collectBreakingNotes(item commit) []breakingNote {
+func collectBreakingNotes(item Commit) []breakingNote {
 	var notes []breakingNote
 	_, scope, _ := parseCommitSubject(item.Subject)
 	for line := range strings.SplitSeq(item.Body, "\n") {
@@ -260,7 +277,7 @@ type commitReference struct {
 
 // collectReferences 提取提交里的 #数字 引用。
 // PR-URL: 开头的行指向 pull，其余指向 issues；PR 引用排在 issue 引用前面。
-func collectReferences(item commit) []commitReference {
+func collectReferences(item Commit) []commitReference {
 	var prs, issues []commitReference
 	for line := range strings.SplitSeq(item.Subject+"\n"+item.Body, "\n") {
 		isPR := strings.HasPrefix(strings.TrimSpace(line), "PR-URL:")
@@ -277,7 +294,7 @@ func collectReferences(item commit) []commitReference {
 }
 
 // renderReferences 渲染提交行尾的引用链接，链接结构为 GitHub 地址。
-func renderReferences(item commit, repoURL string) string {
+func renderReferences(item Commit, repoURL string) string {
 	references := collectReferences(item)
 	if len(references) == 0 {
 		return ""

@@ -260,6 +260,37 @@ INPUT_FETCH_HISTORY=false \
 go run .
 ```
 
+## 作为 Go 库引用
+
+核心逻辑位于 `pkg/changelog`，不读取 `INPUT_*` / `GITHUB_*` 环境变量，可在其它 Go 程序中直接调用：
+
+```go
+import "github.com/dtapps/release-changelog-action/pkg/changelog"
+
+version, err := changelog.ParseVersion("v1.2.3")
+if err != nil {
+    return err
+}
+repo := changelog.NewGitRepository("/path/to/repo")
+result, err := changelog.BuildRelease(repo, version, changelog.Options{
+    RepoURL:        "https://github.com/o/r",
+    CommitURL:      "https://github.com/o/r/commit",
+    DownloadBase:   "https://github.com/o/r/releases/download/v1.2.3",
+    StableURL:      "https://github.com/o/r/releases",
+    ArtifactDir:    "dist",
+    ArtifactLayout: "single",
+    ChangelogLimit: 50,
+})
+if err != nil {
+    return err
+}
+body, err := changelog.RenderRelease(result)
+```
+
+- `changelog.BuildChangelog` 只生成更新内容；`changelog.BuildRelease` 额外收集产物并生成发布信息，再由 `changelog.RenderRelease` 渲染完整正文。
+- 版本解析、Tag 基准选择、Git 读取、产物识别与时间格式化都在 `pkg/changelog` 中，`Repository` 接口可替换为自定义实现便于测试。
+- `INPUT_*` / `GITHUB_*` 环境变量、配置文件读取与入口逻辑仍保留在 `main` 包，只服务 Action 运行。
+
 ## 许可证
 
 MIT License

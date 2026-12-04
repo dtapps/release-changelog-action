@@ -1,4 +1,4 @@
-package main
+package changelog
 
 import (
 	"fmt"
@@ -8,8 +8,8 @@ import (
 	"time"
 )
 
-// localLocation 优先使用 TZ，其次使用系统本地时区，均不可用时回退 UTC。
-func localLocation() *time.Location {
+// LocalLocation 优先使用 TZ，其次使用系统本地时区，均不可用时回退 UTC。
+func LocalLocation() *time.Location {
 	if name := strings.TrimSpace(os.Getenv("TZ")); name != "" {
 		if location, err := time.LoadLocation(strings.TrimPrefix(name, ":")); err == nil {
 			return location
@@ -22,15 +22,15 @@ func localLocation() *time.Location {
 	return time.UTC
 }
 
-// 打印当前时间和时区
-func printTimeInfo(w io.Writer) {
-	location := localLocation()
+// PrintTimeInfo 打印当前时间和时区。
+func PrintTimeInfo(w io.Writer) {
+	location := LocalLocation()
 	now := time.Now().In(location)
 	_, _ = fmt.Fprintf(w, "当前时间: %s，时区: %s (%s)\n", now.Format(time.DateTime), location, now.Format("Z07:00"))
 }
 
-// parseCreatedAt 按指定时区解析时间，无法解析时返回 false。
-func parseCreatedAt(value string, location *time.Location) (time.Time, bool) {
+// ParseCreatedAt 按指定时区解析时间，无法解析时返回 false。
+func ParseCreatedAt(value string, location *time.Location) (time.Time, bool) {
 	for _, layout := range []string{time.RFC3339Nano, time.RFC3339} {
 		if parsed, err := time.Parse(layout, value); err == nil {
 			return parsed, true
@@ -47,14 +47,14 @@ func parseCreatedAt(value string, location *time.Location) (time.Time, bool) {
 // buildTimeLayout 是 Release 正文内构建时间的固定格式，始终包含数值时区偏移。
 const buildTimeLayout = "2006-01-02 15:04:05 -07:00"
 
-// formatBuildTime 将时间转换为指定时区，并输出数值偏移和时区名。
-func formatBuildTime(value time.Time, location *time.Location) string {
+// FormatBuildTime 将时间转换为指定时区，并输出数值偏移和时区名。
+func FormatBuildTime(value time.Time, location *time.Location) string {
 	return fmt.Sprintf("%s (%s)", value.In(location).Format(buildTimeLayout), location)
 }
 
-// displayTime 将时间转换为指定时区并格式化为日期。
-func displayTime(value string, location *time.Location) string {
-	if parsed, ok := parseCreatedAt(value, location); ok {
+// DisplayTime 将时间转换为指定时区并格式化为日期。
+func DisplayTime(value string, location *time.Location) string {
+	if parsed, ok := ParseCreatedAt(value, location); ok {
 		return parsed.In(location).Format(time.DateOnly)
 	}
 	if len(value) > 10 {

@@ -8,6 +8,8 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+
+	"github.com/dtapps/release-changelog-action/pkg/changelog"
 )
 
 const (
@@ -15,6 +17,7 @@ const (
 	modeRelease   = "release"
 )
 
+// settings 是 Action 的输入配置，字段为解析后的最终值。
 type settings struct {
 	mode           string
 	version        string
@@ -42,14 +45,15 @@ func main() {
 	}
 }
 
+// run 是程序入口流程：准备入参 -> 调用 pkg 核心代码 -> 输出结果。
 func run(stdout, stderr io.Writer) error {
-	printTimeInfo(stderr)
+	changelog.PrintTimeInfo(stderr)
 	cfg, version, err := readSettings()
 	if err != nil {
 		return err
 	}
 	printSettings(stderr, cfg, version)
-	repo := newGitRepository(cfg.workspace)
+	repo := changelog.NewGitRepository(cfg.workspace)
 	if cfg.fetchTags {
 		if err := repo.FetchTags(); err != nil {
 			_, _ = fmt.Fprintln(stderr, "提示：拉取远端 Tag 失败，继续使用本地 Tag")
@@ -59,35 +63,41 @@ func run(stdout, stderr io.Writer) error {
 		repo.FetchHistory(stderr)
 	}
 
-	result := generateResult{Version: version, Workspace: cfg.workspace, OutFile: cfg.outFile, ChangelogOnly: cfg.mode == modeChangelog}
+	options := cfg.options()
+	var result changelog.Result
 	switch cfg.mode {
 	case modeChangelog:
-		result.Changelog, result.PreviousTag, result.CommitCount, err = buildChangelog(repo, version, cfg.repoURL, cfg.commitURL, cfg.changelogLimit, cfg.firstRelease)
+		result, err = changelog.BuildChangelog(repo, version, options)
 	case modeRelease:
-		result, err = buildRelease(repo, version, cfg)
+		result, err = changelog.BuildRelease(repo, version, options)
 	}
 	if err != nil {
 		return err
 	}
-	if err := writeResult(result, stdout); err != nil {
+	if err := writeResult(cfg.outFile, result, cfg.mode == modeChangelog, stdout); err != nil {
 		return err
 	}
-	outputWorkspace := getEnv("GITHUB_WORKSPACE", cfg.workspace)
-	outputs := map[string]string{
-		"body_file":      bodyFileOutput(outputWorkspace, result.OutFile),
-		"previous_tag":   result.PreviousTag,
-		"commit_count":   strconv.Itoa(result.CommitCount),
-		"artifact_count": strconv.Itoa(result.ArtifactCount),
+	return writeStepOutputs(cfg, result)
+}
+
+// options 把配置层参数转换为库需要的生成参数。
+func (cfg settings) options() changelog.Options {
+	return changelog.Options{
+		RepoURL:        cfg.repoURL,
+		CommitURL:      cfg.commitURL,
+		DownloadBase:   cfg.downloadBase,
+		StableURL:      cfg.stableURL,
+		ArtifactDir:    cfg.artifactDir,
+		ArtifactLayout: cfg.artifactLayout,
+		ChangelogLimit: cfg.changelogLimit,
+		FirstRelease:   cfg.firstRelease,
+		BuildTime:      cfg.buildTime,
+		Commit:         cfg.commit,
 	}
-	if cfg.mode == modeRelease {
-		outputs["build_time"] = result.BuildTime
-		outputs["build_date"] = displayTime(result.BuildTime, localLocation())
-	}
-	return writeOutputs(outputs)
 }
 
 // printSettings 在开始执行前打印解析后的输入参数，便于排查流水线配置。
-func printSettings(w io.Writer, cfg settings, version Version) {
+func printSettings(w io.Writer, cfg settings, version changelog.Version) {
 	_, _ = fmt.Fprintln(w, "输入参数:")
 	_, _ = fmt.Fprintf(w, "  mode=%s（运行模式）\n", cfg.mode)
 	_, _ = fmt.Fprintf(w, "  version=%s（版本号）\n", version.Tag)
@@ -111,7 +121,7 @@ func printSettings(w io.Writer, cfg settings, version Version) {
 	}
 }
 
-func readSettings() (settings, Version, error) {
+func readSettings() (settings, changelog.Version, error) {
 	cfg := settings{
 		mode:           strings.TrimSpace(os.Getenv("INPUT_MODE")),
 		version:        strings.TrimSpace(os.Getenv("INPUT_VERSION")),
@@ -127,13 +137,13 @@ func readSettings() (settings, Version, error) {
 	if cfg.mode != modeChangelog && cfg.mode != modeRelease {
 		errs = append(errs, fmt.Sprintf("INPUT_MODE 必须是 changelog / release，当前值: %q", cfg.mode))
 	}
-	version, err := parseVersion(cfg.version)
+	version, err := changelog.ParseVersion(cfg.version)
 	if err != nil {
-		errs = append(errs, err.Error())
+		errs = append(errs, "INPUT_VERSION "+err.Error())
 	}
 	workspace, err := filepath.Abs(cfg.workspace)
 	if err != nil {
-		return settings{}, Version{}, fmt.Errorf("工作区路径无效: %w", err)
+		return settings{}, changelog.Version{}, fmt.Errorf("工作区路径无效: %w", err)
 	}
 	cfg.workspace = workspace
 
@@ -141,7 +151,7 @@ func readSettings() (settings, Version, error) {
 	// 这里先合并配置文件，后面再用非空环境变量覆盖。
 	configFileValue := strings.TrimSpace(os.Getenv("INPUT_CONFIG_FILE"))
 	if err := mergeConfigFile(workspace, configFileValue, configFileValue != "", cfg.mode, &cfg); err != nil {
-		return settings{}, Version{}, err
+		return settings{}, changelog.Version{}, err
 	}
 
 	if value := strings.TrimSpace(os.Getenv("INPUT_OUT_FILE")); value != "" {
@@ -192,7 +202,7 @@ func readSettings() (settings, Version, error) {
 	if cfg.artifactLayout != "single" && cfg.artifactLayout != "triplet" {
 		errs = append(errs, fmt.Sprintf("INPUT_ARTIFACT_LAYOUT 必须是 single / triplet，当前值: %q", cfg.artifactLayout))
 	}
-	if cfg.commit != "" && !commitPattern.MatchString(cfg.commit) {
+	if cfg.commit != "" && !changelog.ValidCommit(cfg.commit) {
 		errs = append(errs, "INPUT_COMMIT 必须是 40 位小写十六进制 SHA")
 	}
 	if strings.ContainsAny(cfg.buildTime, "\r\n") {
@@ -211,17 +221,17 @@ func readSettings() (settings, Version, error) {
 		if cfg.repoURL == "" && (cfg.downloadBase == "" || cfg.commitURL == "") {
 			errs = append(errs, "release 模式需要 GitHub 仓库信息或 INPUT_REPO_URL；离线渲染时请同时提供 INPUT_DOWNLOAD_BASE 与 INPUT_COMMIT_URL")
 		}
-		if cfg.repoURL != "" && !validHTTPURL(cfg.repoURL) {
+		if cfg.repoURL != "" && !changelog.ValidHTTPURL(cfg.repoURL) {
 			errs = append(errs, "INPUT_REPO_URL 必须是 http(s) URL")
 		}
 		for name, value := range map[string]string{"INPUT_DOWNLOAD_BASE": cfg.downloadBase, "INPUT_STABLE_URL": cfg.stableURL, "INPUT_COMMIT_URL": cfg.commitURL} {
-			if value != "" && !validHTTPURL(value) {
+			if value != "" && !changelog.ValidHTTPURL(value) {
 				errs = append(errs, name+" 必须是 http(s) URL")
 			}
 		}
 	}
 	if len(errs) > 0 {
-		return settings{}, Version{}, fmt.Errorf("参数校验失败:\n  - %s", strings.Join(errs, "\n  - "))
+		return settings{}, changelog.Version{}, fmt.Errorf("参数校验失败:\n  - %s", strings.Join(errs, "\n  - "))
 	}
 	cfg.outFile = resolveWorkspacePath(workspace, cfg.outFile)
 	cfg.artifactDir = resolveWorkspacePath(workspace, cfg.artifactDir)
@@ -243,32 +253,12 @@ func readSettings() (settings, Version, error) {
 	return cfg, version, nil
 }
 
-type generateResult struct {
-	Version        Version
-	Workspace      string
-	OutFile        string
-	Changelog      string
-	ChangelogOnly  bool
-	PreviousTag    string
-	Commit         string
-	CommitURL      string
-	RepoURL        string
-	DownloadBase   string
-	StableURL      string
-	BuildTime      string
-	ArtifactDir    string
-	ArtifactLayout string
-	Artifacts      []artifact
-	ArtifactCount  int
-	CommitCount    int
-	HasChecksums   bool
-}
-
-func writeResult(result generateResult, stdout io.Writer) error {
+// writeResult 把正文写入文件并输出到 stdout。
+func writeResult(outFile string, result changelog.Result, changelogOnly bool, stdout io.Writer) error {
 	body := result.Changelog
-	if !result.ChangelogOnly {
+	if !changelogOnly {
 		var err error
-		body, err = renderRelease(result)
+		body, err = changelog.RenderRelease(result)
 		if err != nil {
 			return err
 		}
@@ -276,16 +266,32 @@ func writeResult(result generateResult, stdout io.Writer) error {
 	if !strings.HasSuffix(body, "\n") {
 		body += "\n"
 	}
-	if err := os.WriteFile(result.OutFile, []byte(body), 0o644); err != nil { // #nosec G306 -- 正文需供后续 GitHub Actions 步骤读取。
+	if err := os.WriteFile(outFile, []byte(body), 0o644); err != nil { // #nosec G306 -- 正文需供后续 GitHub Actions 步骤读取。
 		return fmt.Errorf("写入正文失败: %w", err)
 	}
-	if err := os.Chmod(result.OutFile, 0o644); err != nil { // #nosec G302 -- 正文需供后续 GitHub Actions 步骤读取。
+	if err := os.Chmod(outFile, 0o644); err != nil { // #nosec G302 -- 正文需供后续 GitHub Actions 步骤读取。
 		return fmt.Errorf("调整正文文件权限失败: %w", err)
 	}
 	if _, err := io.WriteString(stdout, body); err != nil {
 		return fmt.Errorf("输出正文失败: %w", err)
 	}
 	return nil
+}
+
+// writeStepOutputs 把生成结果写入 GITHUB_OUTPUT 供后续步骤读取。
+func writeStepOutputs(cfg settings, result changelog.Result) error {
+	outputWorkspace := getEnv("GITHUB_WORKSPACE", cfg.workspace)
+	outputs := map[string]string{
+		"body_file":      bodyFileOutput(outputWorkspace, cfg.outFile),
+		"previous_tag":   result.PreviousTag,
+		"commit_count":   strconv.Itoa(result.CommitCount),
+		"artifact_count": strconv.Itoa(result.ArtifactCount),
+	}
+	if cfg.mode == modeRelease {
+		outputs["build_time"] = result.BuildTime
+		outputs["build_date"] = changelog.DisplayTime(result.BuildTime, changelog.LocalLocation())
+	}
+	return writeOutputs(outputs)
 }
 
 func writeOutputs(outputs map[string]string) error {
@@ -319,19 +325,19 @@ func writeOutputs(outputs map[string]string) error {
 	return nil
 }
 
-func resolveWorkspacePath(workspace, value string) string {
-	if filepath.IsAbs(value) {
-		return filepath.Clean(value)
-	}
-	return filepath.Join(workspace, value)
-}
-
 func bodyFileOutput(workspace, outFile string) string {
 	relative, err := filepath.Rel(workspace, outFile)
 	if err != nil || !filepath.IsLocal(relative) || relative == "." {
 		return outFile
 	}
 	return filepath.ToSlash(relative)
+}
+
+func resolveWorkspacePath(workspace, value string) string {
+	if filepath.IsAbs(value) {
+		return filepath.Clean(value)
+	}
+	return filepath.Join(workspace, value)
 }
 
 func githubRepositoryURL() string {

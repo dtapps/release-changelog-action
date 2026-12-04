@@ -1,4 +1,4 @@
-package main
+package changelog
 
 import (
 	"bytes"
@@ -12,23 +12,27 @@ import (
 	"time"
 )
 
-type repository interface {
+// Repository 抽象读取 Git 仓库信息所需的能力，便于替换实现与测试。
+type Repository interface {
 	ListTags() ([]string, error)
 	HeadCommit() (string, error)
-	Log(base string, noMerges bool) ([]commit, error)
+	Log(base string, noMerges bool) ([]Commit, error)
 	FetchTags() error
 	FetchHistory(io.Writer)
 }
 
-type gitRepository struct {
+// GitRepository 通过调用 git 命令读取本地仓库。
+type GitRepository struct {
 	workspace string
 }
 
-func newGitRepository(workspace string) *gitRepository {
-	return &gitRepository{workspace: workspace}
+// NewGitRepository 创建基于指定工作区的 Git 仓库读取器。
+func NewGitRepository(workspace string) *GitRepository {
+	return &GitRepository{workspace: workspace}
 }
 
-func (r *gitRepository) ListTags() ([]string, error) {
+// ListTags 列出所有 v 开头的 Tag。
+func (r *GitRepository) ListTags() ([]string, error) {
 	output, err := r.run("tag", "--list", "v*")
 	if err != nil {
 		return nil, err
@@ -39,17 +43,20 @@ func (r *gitRepository) ListTags() ([]string, error) {
 	return strings.Split(strings.TrimSuffix(output, "\n"), "\n"), nil
 }
 
-func (r *gitRepository) HeadCommit() (string, error) {
+// HeadCommit 返回 HEAD 指向的提交 SHA。
+func (r *GitRepository) HeadCommit() (string, error) {
 	output, err := r.run("rev-parse", "--verify", "HEAD^{commit}")
 	return strings.TrimSpace(output), err
 }
 
-func (r *gitRepository) FetchTags() error {
+// FetchTags 拉取远端 Tag。
+func (r *GitRepository) FetchTags() error {
 	_, err := r.run("fetch", "--tags", "--quiet", "--force")
 	return err
 }
 
-func (r *gitRepository) FetchHistory(stderr io.Writer) {
+// FetchHistory 在浅克隆时尝试补全历史，失败仅输出提示。
+func (r *GitRepository) FetchHistory(stderr io.Writer) {
 	shallow, err := r.run("rev-parse", "--is-shallow-repository")
 	if err != nil || strings.TrimSpace(shallow) != "true" {
 		return
@@ -63,7 +70,8 @@ func (r *gitRepository) FetchHistory(stderr io.Writer) {
 	_, _ = fmt.Fprintln(stderr, "提示：无法补全浅克隆历史，更新内容可能不完整；可设置 fetch_history=false 跳过")
 }
 
-func (r *gitRepository) Log(base string, noMerges bool) ([]commit, error) {
+// Log 返回 base..HEAD 范围内的提交。
+func (r *GitRepository) Log(base string, noMerges bool) ([]Commit, error) {
 	args := []string{"log", "--no-show-signature", "--format=%H%x00%h%x00%s%x00%an%x00%b%x00", base + "..HEAD"}
 	if noMerges {
 		args = append(args, "--no-merges")
@@ -75,7 +83,7 @@ func (r *gitRepository) Log(base string, noMerges bool) ([]commit, error) {
 	return parseCommits(output), nil
 }
 
-func (r *gitRepository) run(args ...string) (string, error) {
+func (r *GitRepository) run(args ...string) (string, error) {
 	workspace, err := filepath.Abs(r.workspace)
 	if err != nil {
 		return "", fmt.Errorf("工作区路径无效: %w", err)
