@@ -149,7 +149,8 @@ func TestBuildRelease(t *testing.T) {
 	for _, want := range []string{
 		"## ⚠️ 预发布版本", "| 版本号 | v1.1.0-rc.1 |", "| 提交 | [aaaaaaa](",
 		"| 构建时间 | 2026-11-28 00:00:00 +00:00 (UTC) |", "| Linux | x86_64 | [App-linux-amd64.tar.gz]", "2K", "Windows（PowerShell）",
-		"Get-FileHash .\\App-windows-amd64.exe.zip -Algorithm SHA256", "## 校验", "## 更新内容", "feat: 新功能",
+		"Get-FileHash .\\App-windows-amd64.exe.zip -Algorithm SHA256", "## 校验", "## 更新内容",
+		"- [[`aaaaaaa`](https://github.com/dtapps/app/commit/" + strings.Repeat("a", 40) + ")] **-** 新功能 (dtapps)",
 	} {
 		if !strings.Contains(body, want) {
 			t.Errorf("body missing %q:\n%s", want, body)

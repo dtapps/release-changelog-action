@@ -64,7 +64,7 @@ func (r *gitRepository) FetchHistory(stderr io.Writer) {
 }
 
 func (r *gitRepository) Log(base string, noMerges bool) ([]commit, error) {
-	args := []string{"log", "--no-show-signature", "--format=%H%x00%h%x00%s%x00%an%x00", base + "..HEAD"}
+	args := []string{"log", "--no-show-signature", "--format=%H%x00%h%x00%s%x00%an%x00%b%x00", base + "..HEAD"}
 	if noMerges {
 		args = append(args, "--no-merges")
 	}

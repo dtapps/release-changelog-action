@@ -83,7 +83,7 @@ func TestRunChangelogEndToEnd(t *testing.T) {
 	if err := run(&stdout, &stderr); err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(stdout.String(), "### Features") || !strings.Contains(stdout.String(), "feat: add demo") {
+	if !strings.Contains(stdout.String(), "### Features") || !strings.Contains(stdout.String(), "**-** add demo (tester)") {
 		t.Fatalf("stdout = %q", stdout.String())
 	}
 	if !strings.Contains(stderr.String(), "输入参数:") {

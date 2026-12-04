@@ -118,6 +118,12 @@ GitHub Actions 会将 `with` 参数注入为 `INPUT_*` 环境变量。布尔值�
 
 错误用法：`/github/workspace/release_body.md`。这是 Docker Action 容器内的绝对路径，Runner 上的后续步骤无法访问；也不要把 `body_file` 当成容器路径去读取。
 
+## 变更内容格式
+
+`changelog` / `release` 两种模式共用同一套变更内容渲染：按 Conventional Commits 类型分组，每条记录为 `- [[`短SHA`](提交链接)] **- scope:** 描述 (作者)`，并自动链接 `#123` / `PR-URL: #123` 引用、汇总 `BREAKING CHANGE` 说明。
+
+格式细节与渲染示例见 [references/changelog-mode.md](references/changelog-mode.md)（changelog 模式）和 [references/release-mode.md](references/release-mode.md)（release 模式完整正文结构）。
+
 ## 配置示例
 
 ### 生成更新内容

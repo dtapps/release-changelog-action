@@ -186,8 +186,18 @@ release:
 - 预发布版本找不到同渠道基准时按渠道阶梯回退，依次尝试更低的预发布渠道，再兜底更早的 `nightly`，最后回退正式版（`rc` → `beta` → `alpha` → `nightly` → 正式版，`nightly` → `rc` → `beta` → `alpha` → 正式版），同级取版本最大。同核心 `nightly` 比同核心 `rc` / `beta` / `alpha` 更新，不能作为它们的基准。
 - 仓库没有任何可比较 Tag 时输出“首次发布”。
 - 仓库存在其他版本 Tag，但找不到更早基准时失败，避免生成错误的更新范围。
-- 更新内容按提交类型分组，包括 Features、Bug Fixes、Documentation、Performance、Refactor、Tests 等。
-- 每个分组默认最多展示 50 条，超出数量会在正文末尾汇总。
+- 更新内容格式与 [cnbcool/changelog](https://cnb.cool/cnb/plugins/cnbcool/changelog) 插件保持一致（基于 conventional-changelog 的 angular preset），链接结构为 GitHub 地址。
+- 按 Conventional Commits 类型分组：`feat` → `Features`、`fix` → `Bug Fixes`、`perf` → `Performance Improvements`、`revert` → `Reverts`、`docs` → `Documentation`、`style` → `Styles`、`refactor` → `Code Refactoring`、`test` → `Tests`、`build` → `Build System`、`ci` → `Continuous Integration`；无类型前缀的提交（包括 `feat!:` 这类带感叹号的写法）归入 `Others`，`chore` 和其它无法识别的类型直接以类型名作为分组名。
+- 每条记录包含短提交链接、scope、描述和作者，格式为：
+
+  ```markdown
+  - [[`a1b2c3d`](https://github.com/o/r/commit/<SHA>)] **- api:** 添加登录页 (张三) [#123](https://github.com/o/r/issues/123)
+  ```
+
+- `#123` 会被识别为 issue 链接（`/issues/123`），`PR-URL: #123` 会被识别为 PR 链接（`/pull/123`），PR 引用排在 issue 引用前面；识别范围包括提交标题和正文。
+- 提交 footer 中的 `BREAKING CHANGE: 说明` 会汇总到末尾的 `### BREAKING CHANGES` 分组（不识别 `BREAKING-CHANGE`）。
+- 分组按名称排序（ASCII 大小写不敏感），组内先无 scope 提交、再按 scope 和描述排序。
+- 每个分组默认最多展示 50 条（`changelog_limit`），超出数量会在正文末尾汇总；`0` 表示不展示具体条目。
 
 ## Release 产物
 
