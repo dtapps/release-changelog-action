@@ -226,6 +226,10 @@ func readSettings() (settings, Version, error) {
 	cfg.outFile = resolveWorkspacePath(workspace, cfg.outFile)
 	cfg.artifactDir = resolveWorkspacePath(workspace, cfg.artifactDir)
 	cfg.repoURL = strings.TrimRight(cfg.repoURL, "/")
+	// changelog / release 两种模式都要渲染提交链接；未显式指定时由 repo_url 推导。
+	if cfg.commitURL == "" && cfg.repoURL != "" {
+		cfg.commitURL = cfg.repoURL + "/commit"
+	}
 	if cfg.mode == modeRelease {
 		if cfg.downloadBase == "" {
 			cfg.downloadBase = cfg.repoURL + "/releases/download/" + version.Tag
@@ -233,12 +237,9 @@ func readSettings() (settings, Version, error) {
 		if cfg.stableURL == "" && cfg.repoURL != "" {
 			cfg.stableURL = cfg.repoURL + "/releases"
 		}
-		if cfg.commitURL == "" && cfg.repoURL != "" {
-			cfg.commitURL = cfg.repoURL + "/commit"
-		}
 		cfg.downloadBase = strings.TrimRight(cfg.downloadBase, "/")
-		cfg.commitURL = strings.TrimRight(cfg.commitURL, "/")
 	}
+	cfg.commitURL = strings.TrimRight(cfg.commitURL, "/")
 	return cfg, version, nil
 }
 

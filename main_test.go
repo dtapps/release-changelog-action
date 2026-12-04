@@ -15,7 +15,7 @@ func clearInputEnv(t *testing.T) {
 		"INPUT_REPO_URL", "INPUT_DOWNLOAD_BASE", "INPUT_STABLE_URL",
 		"INPUT_COMMIT_URL", "INPUT_COMMIT", "INPUT_BUILD_TIME", "INPUT_ARTIFACT_DIR",
 		"INPUT_ARTIFACT_LAYOUT", "INPUT_CHANGELOG_LIMIT", "INPUT_FETCH_TAGS", "INPUT_FETCH_HISTORY",
-		"INPUT_CONFIG_FILE",
+		"INPUT_CONFIG_FILE", "INPUT_FIRST_RELEASE",
 		"GITHUB_WORKSPACE", "GITHUB_SERVER_URL", "GITHUB_REPOSITORY", "GITHUB_SHA", "GITHUB_OUTPUT",
 	} {
 		t.Setenv(key, "")
@@ -225,6 +225,35 @@ func TestReadSettingsReleaseURLs(t *testing.T) {
 	}
 	if !version.Prerelease || version.Channel != "rc" {
 		t.Fatalf("version = %+v", version)
+	}
+}
+
+func TestReadSettingsChangelogCommitURL(t *testing.T) {
+	clearInputEnv(t)
+	t.Setenv("INPUT_MODE", "changelog")
+	t.Setenv("INPUT_VERSION", "1.2.3")
+	t.Setenv("GITHUB_SERVER_URL", "https://github.com")
+	t.Setenv("GITHUB_REPOSITORY", "o/r")
+	cfg, _, err := readSettings()
+	if err != nil {
+		t.Fatal(err)
+	}
+	// changelog 模式同样需要提交链接，由 repo_url 自动推导
+	if cfg.commitURL != "https://github.com/o/r/commit" {
+		t.Fatalf("commitURL = %q", cfg.commitURL)
+	}
+	if cfg.downloadBase != "" || cfg.stableURL != "" {
+		t.Fatalf("changelog 模式不应生成下载/稳定版地址: %+v", cfg)
+	}
+
+	// 显式指定的 commit_url 优先，不做覆盖
+	t.Setenv("INPUT_COMMIT_URL", "https://commit.example.com/")
+	cfg, _, err = readSettings()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.commitURL != "https://commit.example.com" {
+		t.Fatalf("commitURL = %q", cfg.commitURL)
 	}
 }
 
