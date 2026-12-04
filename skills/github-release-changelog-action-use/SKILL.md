@@ -8,11 +8,11 @@ displayName: GitHub Release 生成正文 Action 使用
 
 version: '1.0.0'
 
-summary: 在 GitHub Actions 中生成 Markdown 更新内容和 GitHub Release 正文。
+summary: 在 GitHub Actions 中生成 Markdown 更新内容、GitHub Release 正文和 issue 正文。
 
 license: MIT
 
-description: "帮助用户配置 dtapps/release-changelog-action，选择 changelog 或 release 模式，生成更新内容与 Release 正文，配置产物目录、下载链接、步骤输出以及 Git 拉取和排障选项。"
+description: "帮助用户配置 dtapps/release-changelog-action，选择 changelog、release 或 issue 模式，生成更新内容、Release 正文与 issue 正文，配置产物目录、下载链接、步骤输出以及 Git 拉取和排障选项。"
 
 ---
 
@@ -26,6 +26,7 @@ description: "帮助用户配置 dtapps/release-changelog-action，选择 change
 
 - `mode: changelog`：根据 Git Tag 和提交记录生成 Markdown 更新内容。
 - `mode: release`：生成包含版本、提交、构建时间、下载附件和校验说明的 Release 正文。
+- `mode: issue`：生成 issue 正文，先输出发布信息（版本、发布类型、提交、构建时间），再拼接完整更新内容，不包含下载和校验部分。
 
 Action 只生成正文文件，不创建、删除或移动 Release / Git Tag。生产环境建议将 `@main` 替换为已验证的版本 Tag 或 commit SHA。
 
@@ -58,7 +59,7 @@ GitHub Actions 会将 `with` 参数注入为 `INPUT_*` 环境变量。布尔值�
 
 | 参数              | 类型    | 默认值                                   | 说明                                                                                                            |
 |-------------------|---------|------------------------------------------|-----------------------------------------------------------------------------------------------------------------|
-| `mode`            | string  | 无，必填                                 | `changelog` / `release`                                                                                         |
+| `mode`            | string  | 无，必填                                 | `changelog` / `release` / `issue`                                                                               |
 | `version`         | string  | 无，必填                                 | 具体版本号，例如 `v1.2.3`、`1.2.3-rc.1` 或 `v20261202164234`                                                    |
 | `config_file`     | string  | `.github/release-changelog.yml`          | 配置文件路径，相对 `workspace`；默认路径不存在时静默跳过，显式指定但不存在时失败                                |
 | `workspace`       | string  | `GITHUB_WORKSPACE`                       | Git 仓库目录                                                                                                    |
@@ -82,7 +83,7 @@ GitHub Actions 会将 `with` 参数注入为 `INPUT_*` 环境变量。布尔值�
 
 除 `with` 参数外，Action 支持 YAML 配置文件，默认路径 `.github/release-changelog.yml`，可通过 `config_file` 参数指定其它路径。
 
-- 顶层键为全局配置，对所有模式生效；`changelog` / `release` 为模式细分配置，只在对应模式下生效。
+- 顶层键为全局配置，对所有模式生效；`changelog` / `release` / `issue` 为模式细分配置，只在对应模式下生效。
 - 优先级：`with` 参数 > 配置文件的 mode 细分 > 配置文件全局 > 内置默认值。
 - 可配置项与参数表一致；`mode`、`version`、`workspace`、`config_file` 只能通过 `with` 传入。
 - 未知键会解析失败；完整示例见仓库根目录 `release-changelog.example.yml`。
@@ -94,14 +95,14 @@ GitHub Actions 会将 `with` 参数注入为 `INPUT_*` 环境变量。布尔值�
 
 通过 `${{ steps.<step-id>.outputs.<output-name> }}` 读取。
 
-| 输出             | 模式      | 说明                                                                |
-|------------------|-----------|---------------------------------------------------------------------|
-| `body_file`      | 全部      | 生成的 Markdown 文件路径；工作区内为相对 `GITHUB_WORKSPACE` 的路径  |
-| `previous_tag`   | 全部      | 上一个基准 Tag；首次发布时为空                                      |
-| `commit_count`   | 全部      | 基准 Tag 到当前提交之间的提交数                                     |
-| `artifact_count` | 全部      | 识别的产物数量；`changelog` 模式为 `0`                              |
-| `build_time`     | `release` | 带时区的构建时间，例如 `2026-11-28 13:11:46 +08:00 (Asia/Shanghai)` |
-| `build_date`     | `release` | 运行时区下的构建日期，格式为 `YYYY-MM-DD`                           |
+| 输出             | 模式                | 说明                                                                |
+|------------------|---------------------|---------------------------------------------------------------------|
+| `body_file`      | 全部                | 生成的 Markdown 文件路径；工作区内为相对 `GITHUB_WORKSPACE` 的路径  |
+| `previous_tag`   | 全部                | 上一个基准 Tag；首次发布时为空                                      |
+| `commit_count`   | 全部                | 基准 Tag 到当前提交之间的提交数                                     |
+| `artifact_count` | 全部                | 识别的产物数量；`changelog` / `issue` 模式为 `0`                    |
+| `build_time`     | `release` / `issue` | 带时区的构建时间，例如 `2026-11-28 13:11:46 +08:00 (Asia/Shanghai)` |
+| `build_date`     | `release` / `issue` | 运行时区下的构建日期，格式为 `YYYY-MM-DD`                           |
 
 正文中的 `构建时间` 与 `build_time` 输出使用同一格式：`YYYY-MM-DD HH:mm:ss ±HH:MM (时区名)`，其中 `±HH:MM` 是相对 UTC 的偏移；UTC 会显示为 `+00:00 (UTC)`。
 
@@ -121,9 +122,9 @@ GitHub Actions 会将 `with` 参数注入为 `INPUT_*` 环境变量。布尔值�
 
 ## 变更内容格式
 
-`changelog` / `release` 两种模式共用同一套变更内容渲染：按 Conventional Commits 类型分组，每条记录为 `- [[`短SHA`](提交链接)] **- scope:** 描述 (作者)`，并自动链接 `#123` / `PR-URL: #123` 引用、汇总 `BREAKING CHANGE` 说明。
+`changelog` / `release` / `issue` 三种模式共用同一套变更内容渲染：按 Conventional Commits 类型分组，每条记录为 `- [[`短SHA`](提交链接)] **- scope:** 描述 (作者)`，并自动链接 `#123` / `PR-URL: #123` 引用、汇总 `BREAKING CHANGE` 说明。
 
-格式细节与渲染示例见 [references/changelog-mode.md](references/changelog-mode.md)（changelog 模式）和 [references/release-mode.md](references/release-mode.md)（release 模式完整正文结构）。
+格式细节与渲染示例见 [references/changelog-mode.md](references/changelog-mode.md)（changelog 模式）、[references/release-mode.md](references/release-mode.md)（release 模式完整正文结构）和 [references/issue-mode.md](references/issue-mode.md)（issue 模式正文结构）。
 
 ## 配置示例
 

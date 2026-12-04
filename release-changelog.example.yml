@@ -1,7 +1,7 @@
 # release-changelog 配置文件完整示例
 # 通过 with 的 config_file 指定路径，默认 .github/release-changelog.yml
 # 优先级：with 参数 > 对应 mode 细分配置 > 全局配置 > 内置默认值
-# 顶层键为全局配置（对所有模式生效），changelog / release 为模式细分配置
+# 顶层键为全局配置（对所有模式生效），changelog / release / issue 为模式细分配置
 
 # ---- 全局配置 ----
 out_file: release_body.md # 正文输出文件，相对 workspace
@@ -21,3 +21,8 @@ release:
   repo_url: https://github.com/dtapps/release-changelog-action
   artifact_dir: dist
   artifact_layout: single # single：平台/架构表格；triplet：组件/平台/架构表格
+
+# ---- issue 模式细分 ----
+issue:
+  out_file: issue_body.md
+  repo_url: https://github.com/dtapps/release-changelog-action

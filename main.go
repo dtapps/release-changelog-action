@@ -15,6 +15,7 @@ import (
 const (
 	modeChangelog = "changelog"
 	modeRelease   = "release"
+	modeIssue     = "issue"
 )
 
 // settings 是 Action 的输入配置，字段为解析后的最终值。
@@ -68,16 +69,34 @@ func run(stdout, stderr io.Writer) error {
 	switch cfg.mode {
 	case modeChangelog:
 		result, err = changelog.BuildChangelog(repo, version, options)
+	case modeIssue:
+		result, err = changelog.BuildIssue(repo, version, options)
 	case modeRelease:
 		result, err = changelog.BuildRelease(repo, version, options)
 	}
 	if err != nil {
 		return err
 	}
-	if err := writeResult(cfg.outFile, result, cfg.mode == modeChangelog, stdout); err != nil {
+	body, err := renderBody(cfg.mode, result)
+	if err != nil {
+		return err
+	}
+	if err := writeResult(cfg.outFile, body, stdout); err != nil {
 		return err
 	}
 	return writeStepOutputs(cfg, result)
+}
+
+// renderBody 根据模式把生成结果渲染为最终正文。
+func renderBody(mode string, result changelog.Result) (string, error) {
+	switch mode {
+	case modeChangelog:
+		return result.Changelog, nil
+	case modeIssue:
+		return changelog.RenderIssue(result)
+	default:
+		return changelog.RenderRelease(result)
+	}
 }
 
 // options 把配置层参数转换为库需要的生成参数。
@@ -134,8 +153,8 @@ func readSettings() (settings, changelog.Version, error) {
 		fetchHistory:   true,
 	}
 	var errs []string
-	if cfg.mode != modeChangelog && cfg.mode != modeRelease {
-		errs = append(errs, fmt.Sprintf("INPUT_MODE 必须是 changelog / release，当前值: %q", cfg.mode))
+	if cfg.mode != modeChangelog && cfg.mode != modeRelease && cfg.mode != modeIssue {
+		errs = append(errs, fmt.Sprintf("INPUT_MODE 必须是 changelog / release / issue，当前值: %q", cfg.mode))
 	}
 	version, err := changelog.ParseVersion(cfg.version)
 	if err != nil {
@@ -217,8 +236,8 @@ func readSettings() (settings, changelog.Version, error) {
 	if boolErr != nil {
 		errs = append(errs, boolErr.Error())
 	}
-	if cfg.mode == modeRelease {
-		if cfg.repoURL == "" && (cfg.downloadBase == "" || cfg.commitURL == "") {
+	if cfg.mode == modeRelease || cfg.mode == modeIssue {
+		if cfg.mode == modeRelease && cfg.repoURL == "" && (cfg.downloadBase == "" || cfg.commitURL == "") {
 			errs = append(errs, "release 模式需要 GitHub 仓库信息或 INPUT_REPO_URL；离线渲染时请同时提供 INPUT_DOWNLOAD_BASE 与 INPUT_COMMIT_URL")
 		}
 		if cfg.repoURL != "" && !changelog.ValidHTTPURL(cfg.repoURL) {
@@ -240,8 +259,8 @@ func readSettings() (settings, changelog.Version, error) {
 	if cfg.commitURL == "" && cfg.repoURL != "" {
 		cfg.commitURL = cfg.repoURL + "/commit"
 	}
-	if cfg.mode == modeRelease {
-		if cfg.downloadBase == "" {
+	if cfg.mode == modeRelease || cfg.mode == modeIssue {
+		if cfg.mode == modeRelease && cfg.downloadBase == "" {
 			cfg.downloadBase = cfg.repoURL + "/releases/download/" + version.Tag
 		}
 		if cfg.stableURL == "" && cfg.repoURL != "" {
@@ -254,15 +273,7 @@ func readSettings() (settings, changelog.Version, error) {
 }
 
 // writeResult 把正文写入文件并输出到 stdout。
-func writeResult(outFile string, result changelog.Result, changelogOnly bool, stdout io.Writer) error {
-	body := result.Changelog
-	if !changelogOnly {
-		var err error
-		body, err = changelog.RenderRelease(result)
-		if err != nil {
-			return err
-		}
-	}
+func writeResult(outFile, body string, stdout io.Writer) error {
 	if !strings.HasSuffix(body, "\n") {
 		body += "\n"
 	}
@@ -287,7 +298,7 @@ func writeStepOutputs(cfg settings, result changelog.Result) error {
 		"commit_count":   strconv.Itoa(result.CommitCount),
 		"artifact_count": strconv.Itoa(result.ArtifactCount),
 	}
-	if cfg.mode == modeRelease {
+	if cfg.mode == modeRelease || cfg.mode == modeIssue {
 		outputs["build_time"] = result.BuildTime
 		outputs["build_date"] = changelog.DisplayTime(result.BuildTime, changelog.LocalLocation())
 	}

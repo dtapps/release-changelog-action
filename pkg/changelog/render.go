@@ -27,6 +27,31 @@ func BuildRelease(repo Repository, version Version, options Options) (Result, er
 	result.ArtifactCount = len(result.Artifacts)
 	_, statErr := os.Stat(options.ArtifactDir + "/SHA256SUMS")
 	result.HasChecksums = statErr == nil
+	if err := fillCommitAndBuildTime(&result, repo, options); err != nil {
+		return result, err
+	}
+	return result, nil
+}
+
+// BuildIssue 生成 issue 正文所需的信息：更新内容与发布信息，不要求发布产物。
+func BuildIssue(repo Repository, version Version, options Options) (Result, error) {
+	result := Result{
+		Version: version,
+		RepoURL: options.RepoURL, CommitURL: options.CommitURL, StableURL: options.StableURL,
+	}
+	var err error
+	result.Changelog, result.PreviousTag, result.CommitCount, err = buildChangelog(repo, version, options.RepoURL, options.CommitURL, options.ChangelogLimit, options.FirstRelease)
+	if err != nil {
+		return result, err
+	}
+	if err := fillCommitAndBuildTime(&result, repo, options); err != nil {
+		return result, err
+	}
+	return result, nil
+}
+
+// fillCommitAndBuildTime 填充提交与构建时间，供 Release / issue 模式共用。
+func fillCommitAndBuildTime(result *Result, repo Repository, options Options) error {
 	result.Commit = options.Commit
 	if result.Commit == "" {
 		result.Commit, _ = repo.HeadCommit()
@@ -37,9 +62,9 @@ func BuildRelease(repo Repository, version Version, options Options) (Result, er
 	} else if parsed, ok := ParseCreatedAt(options.BuildTime, location); ok {
 		result.BuildTime = FormatBuildTime(parsed, location)
 	} else {
-		return result, fmt.Errorf("构建时间无法解析，当前值: %q", options.BuildTime)
+		return fmt.Errorf("构建时间无法解析，当前值: %q", options.BuildTime)
 	}
-	return result, nil
+	return nil
 }
 
 // RenderRelease 把生成结果渲染为完整的 Release 正文。
@@ -47,25 +72,10 @@ func RenderRelease(result Result) (string, error) {
 	if result.Changelog == "" {
 		return "", fmt.Errorf("正文缺少更新内容")
 	}
-	version := result.Version
-	releaseType := "✅ 正式发布版本 (Stable)"
-	if version.Prerelease {
-		releaseType = "🚧 预发布版本 (Pre-release)"
-	}
 	var body strings.Builder
-	if version.Prerelease {
-		body.WriteString("## ⚠️ 预发布版本\n\n> 这是预发布版本，可能包含未充分测试的功能，不建议用于生产环境。\n")
-		if result.StableURL != "" {
-			fmt.Fprintf(&body, "> 如需稳定版本，请使用 [最新正式版](%s)。\n", result.StableURL)
-		}
-		body.WriteString("\n")
-	}
-	body.WriteString("## 发布信息\n\n| 项目 | 内容 |\n| --- | --- |\n")
-	fmt.Fprintf(&body, "| 版本号 | %s |\n| 发布类型 | %s |\n", version.Tag, releaseType)
-	if result.Commit != "" && result.CommitURL != "" {
-		fmt.Fprintf(&body, "| 提交 | [%s](%s/%s) |\n", result.Commit[:7], result.CommitURL, result.Commit)
-	}
-	fmt.Fprintf(&body, "| 构建时间 | %s |\n\n## 下载\n\n", result.BuildTime)
+	writePrereleaseWarning(&body, result)
+	writeReleaseInfoTable(&body, result)
+	body.WriteString("## 下载\n\n")
 	writeDownloadTable(&body, result)
 	if result.HasChecksums {
 		writeChecksumSection(&body, result.Artifacts)
@@ -74,6 +84,45 @@ func RenderRelease(result Result) (string, error) {
 	body.WriteString(strings.TrimRight(result.Changelog, "\n"))
 	body.WriteString("\n")
 	return body.String(), nil
+}
+
+// RenderIssue 把生成结果渲染为 issue 正文：发布信息 + 更新内容。
+func RenderIssue(result Result) (string, error) {
+	if result.Changelog == "" {
+		return "", fmt.Errorf("正文缺少更新内容")
+	}
+	var body strings.Builder
+	writeReleaseInfoTable(&body, result)
+	body.WriteString(strings.TrimRight(result.Changelog, "\n"))
+	body.WriteString("\n")
+	return body.String(), nil
+}
+
+// writePrereleaseWarning 渲染预发布提示，仅 Release 模式使用。
+func writePrereleaseWarning(body *strings.Builder, result Result) {
+	if !result.Version.Prerelease {
+		return
+	}
+	body.WriteString("## ⚠️ 预发布版本\n\n> 这是预发布版本，可能包含未充分测试的功能，不建议用于生产环境。\n")
+	if result.StableURL != "" {
+		fmt.Fprintf(body, "> 如需稳定版本，请使用 [最新正式版](%s)。\n", result.StableURL)
+	}
+	body.WriteString("\n")
+}
+
+// writeReleaseInfoTable 渲染发布信息表，Release / issue 模式共用。
+func writeReleaseInfoTable(body *strings.Builder, result Result) {
+	version := result.Version
+	releaseType := "✅ 正式发布版本 (Stable)"
+	if version.Prerelease {
+		releaseType = "🚧 预发布版本 (Pre-release)"
+	}
+	body.WriteString("## 发布信息\n\n| 项目 | 内容 |\n| --- | --- |\n")
+	fmt.Fprintf(body, "| 版本号 | %s |\n| 发布类型 | %s |\n", version.Tag, releaseType)
+	if result.Commit != "" && result.CommitURL != "" {
+		fmt.Fprintf(body, "| 提交 | [%s](%s/%s) |\n", result.Commit[:7], result.CommitURL, result.Commit)
+	}
+	fmt.Fprintf(body, "| 构建时间 | %s |\n\n", result.BuildTime)
 }
 
 func writeDownloadTable(body *strings.Builder, result Result) {

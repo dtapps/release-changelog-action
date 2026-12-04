@@ -273,3 +273,38 @@ func TestRenderReleaseTripletAndNoChecksums(t *testing.T) {
 		t.Fatalf("body = %q", body)
 	}
 }
+
+func TestBuildIssueAndRender(t *testing.T) {
+	t.Setenv("TZ", "UTC")
+	version, _ := ParseVersion("v1.1.0")
+	repo := &fakeRepository{
+		tags:    []string{"v1.0.0"},
+		commits: []Commit{{SHA: strings.Repeat("a", 40), Short: "aaaaaaa", Subject: "feat: 新功能", Author: "dtapps"}},
+	}
+	options := Options{
+		RepoURL: "https://github.com/dtapps/app", CommitURL: "https://github.com/dtapps/app/commit",
+		StableURL: "https://github.com/dtapps/app/releases", ChangelogLimit: 50, BuildTime: "2026-11-28T00:00:00Z",
+	}
+	result, err := BuildIssue(repo, version, options)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result.ArtifactCount != 0 || result.CommitCount != 1 || result.PreviousTag != "v1.0.0" {
+		t.Fatalf("result = %+v", result)
+	}
+	body, err := RenderIssue(result)
+	if err != nil {
+		t.Fatal(err)
+	}
+	infoIndex := strings.Index(body, "## 发布信息")
+	contentIndex := strings.Index(body, "### Features")
+	if infoIndex < 0 || contentIndex < 0 || infoIndex > contentIndex {
+		t.Fatalf("发布信息应在更新内容之前:\n%s", body)
+	}
+	if !strings.Contains(body, "| 版本号 | v1.1.0 |") || !strings.Contains(body, "- [[`aaaaaaa`]") {
+		t.Fatalf("body = %q", body)
+	}
+	if strings.Contains(body, "## 下载") || strings.Contains(body, "## 校验") {
+		t.Fatalf("issue 模式不应包含下载或校验部分:\n%s", body)
+	}
+}

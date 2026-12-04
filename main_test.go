@@ -193,6 +193,41 @@ func TestRunReleaseEndToEnd(t *testing.T) {
 	}
 }
 
+func TestRunIssueEndToEnd(t *testing.T) {
+	clearInputEnv(t)
+	t.Setenv("TZ", "UTC")
+	workspace := newTestRepo(t)
+	t.Setenv("INPUT_MODE", "issue")
+	t.Setenv("INPUT_VERSION", "v1.2.3")
+	t.Setenv("INPUT_WORKSPACE", workspace)
+	t.Setenv("INPUT_REPO_URL", "https://github.com/dtapps/app")
+	t.Setenv("INPUT_FETCH_TAGS", "false")
+	t.Setenv("INPUT_FETCH_HISTORY", "false")
+	outputPath := filepath.Join(t.TempDir(), "gh_output")
+	t.Setenv("GITHUB_OUTPUT", outputPath)
+
+	var stdout, stderr bytes.Buffer
+	if err := run(&stdout, &stderr); err != nil {
+		t.Fatal(err)
+	}
+	out := stdout.String()
+	infoIndex := strings.Index(out, "## 发布信息")
+	contentIndex := strings.Index(out, "### Features")
+	if infoIndex < 0 || contentIndex < 0 || infoIndex > contentIndex {
+		t.Fatalf("stdout = %q", out)
+	}
+	if strings.Contains(out, "## 下载") || strings.Contains(out, "## 校验") {
+		t.Fatalf("issue 模式不应包含下载/校验: %q", out)
+	}
+	outputs, err := os.ReadFile(outputPath) // #nosec G304 -- outputPath 来自 t.TempDir()，由测试代码构造。
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(outputs), "artifact_count=0") || !strings.Contains(string(outputs), "build_time=") {
+		t.Fatalf("outputs = %s", outputs)
+	}
+}
+
 func TestReadSettingsDefaults(t *testing.T) {
 	clearInputEnv(t)
 	workspace := t.TempDir()
@@ -338,15 +373,13 @@ func TestReadSettingsRejectsUnsafeURLs(t *testing.T) {
 
 func TestWriteResultAndOutputs(t *testing.T) {
 	clearInputEnv(t)
-	version, _ := changelog.ParseVersion("v1.2.3")
 	dir := t.TempDir()
 	outFile := filepath.Join(dir, "body.md")
-	result := changelog.Result{Version: version, Changelog: "首次发布", BuildTime: "2026-11-28 00:00:00 UTC"}
 	if err := os.WriteFile(outFile, []byte("old"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	var stdout bytes.Buffer
-	if err := writeResult(outFile, result, true, &stdout); err != nil {
+	if err := writeResult(outFile, "首次发布", &stdout); err != nil {
 		t.Fatal(err)
 	}
 	body, err := os.ReadFile(outFile) // #nosec G304 -- 路径来自 t.TempDir()。

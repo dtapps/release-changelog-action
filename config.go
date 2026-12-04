@@ -36,6 +36,7 @@ type configFile struct {
 	fileConfig `yaml:",inline"`
 	Changelog  *fileConfig `yaml:"changelog"`
 	Release    *fileConfig `yaml:"release"`
+	Issue      *fileConfig `yaml:"issue"`
 }
 
 // mergeConfigFile 读取配置文件并把全局配置和当前模式的细分配置合并进 cfg。
@@ -73,6 +74,10 @@ func mergeConfigFile(workspace, configValue string, explicit bool, mode string, 
 	case modeRelease:
 		if file.Release != nil {
 			applyFileConfig(cfg, file.Release)
+		}
+	case modeIssue:
+		if file.Issue != nil {
+			applyFileConfig(cfg, file.Issue)
 		}
 	}
 	cfg.configFile = path

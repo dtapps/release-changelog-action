@@ -145,6 +145,7 @@ func TestExampleConfigFilesParse(t *testing.T) {
 		"release-changelog.example.yml",
 		"release-changelog.changelog.example.yml",
 		"release-changelog.release.example.yml",
+		"release-changelog.issue.example.yml",
 	} {
 		data, err := os.ReadFile(name) // #nosec G304 -- 读取仓库内固定的示例配置文件，文件名不含用户输入。
 		if err != nil {

@@ -1,0 +1,6 @@
+# issue 模式配置文件示例（mode: issue 时生效）
+# 顶层键为全局配置；issue 细分只在 issue 模式下生效
+repo_url: https://github.com/dtapps/release-changelog-action
+
+issue:
+  out_file: issue_body.md
