@@ -1,6 +1,6 @@
 # release-changelog-action
 
-[![Release](https://img.shields.io/github/v/release/dtapps/release-changelog-action?style=flat)](https://github.com/dtapps/release-changelog-action/releases) [![Go Version](https://img.shields.io/github/go-mod/go-version/dtapps/release-changelog-action?style=flat)](https://go.dev/) [![License](https://img.shields.io/github/license/dtapps/release-changelog-action?style=flat)](LICENSE) [![Stars](https://img.shields.io/github/stars/dtapps/release-changelog-action?style=flat)](https://github.com/dtapps/release-changelog-action/stargazers) [![Issues](https://img.shields.io/github/issues/dtapps/release-changelog-action?style=flat)](https://github.com/dtapps/release-changelog-action/issues)
+[![GitHub 访问](https://visitor-badge.laobi.icu/badge?page_id=github/dtapps/release-changelog-action)](https://github.com/dtapps/release-changelog-action) [![GitHub 最新版本](https://img.shields.io/github/v/release/dtapps/release-changelog-action?style=flat)](https://github.com/dtapps/release-changelog-action/releases) [![GitHub 距离上次发布](https://img.shields.io/github/release-date/dtapps/release-changelog-action)](https://github.com/dtapps/release-changelog-action) [![GHCR 拉取次数](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fghcr-badge.elias.eu.org%2Fapi%2Fdtapps%2Frelease-changelog-action%2Frelease-changelog-action&query=downloadCount&label=ghcr%20pulls&logo=docker&logoColor=white&color=2496ed)](https://github.com/dtapps/release-changelog-action/pkgs/container/release-changelog-action) [![GitHub 仓库年龄](https://img.shields.io/github/created-at/dtapps/release-changelog-action)](https://github.com/dtapps/release-changelog-action) [![Go 版本](https://img.shields.io/github/go-mod/go-version/dtapps/release-changelog-action?style=flat)](https://go.dev/) [![许可证](https://img.shields.io/github/license/dtapps/release-changelog-action?style=flat)](LICENSE)
 
 在 GitHub Actions 中根据 Git Tag 和提交记录生成更新内容，并生成可直接用于 GitHub Release、Issue 或 Discussions 的正文。
 
@@ -317,3 +317,11 @@ body, err := changelog.RenderRelease(result)
 ## 许可证
 
 MIT License
+
+## Star 走势
+
+[![Star 走势](https://api.star-history.com/chart?repos=dtapps/release-changelog-action&type=date&legend=top-left)](https://www.star-history.com/?repos=dtapps%2Fskills&type=date&legend=top-left)
+
+## 下载量统计图
+
+[![下载量统计图](https://release-monitor.com/chart/dtapps/release-changelog-action.svg?stable=5)](https://release-monitor.com/#/dtapps/release-changelog-action)
