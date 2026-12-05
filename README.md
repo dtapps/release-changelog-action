@@ -114,25 +114,25 @@ jobs:
 
 GitHub Actions 会将 `with` 参数转换为 `INPUT_*` 环境变量。布尔值使用 `true` / `false`。
 
-| 参数              | 类型    | 默认值                                   | 说明                                                                                                            |
-|-------------------|---------|------------------------------------------|-----------------------------------------------------------------------------------------------------------------|
-| `mode`            | string  | 无，必填                                 | `changelog` / `release` / `issue` / `discussions`                                                               |
-| `version`         | string  | 无，必填                                 | 待生成内容的版本号，例如 `v1.2.3`、`1.2.3-rc.1`、`v20261202164234`                                              |
-| `config_file`     | string  | `.github/release-changelog.yml`          | 配置文件路径，相对 `workspace`；默认路径不存在时静默跳过，显式指定但不存在时失败                                |
-| `workspace`       | string  | `GITHUB_WORKSPACE`                       | Git 仓库目录；未设置 GitHub 环境变量时为 `.`                                                                    |
-| `out_file`        | string  | `release_body.md`                        | 正文输出文件，相对路径基于 `workspace`                                                                          |
-| `repo_url`        | string  | `GITHUB_SERVER_URL/GITHUB_REPOSITORY`    | 仓库页面地址                                                                                                    |
-| `download_base`   | string  | `{repo_url}/releases/download/{version}` | 附件下载地址前缀                                                                                                |
-| `stable_url`      | string  | `{repo_url}/releases`                    | 最新正式版页面地址                                                                                              |
-| `commit_url`      | string  | `{repo_url}/commit`                      | 提交详情页地址前缀                                                                                              |
-| `commit`          | string  | `GITHUB_SHA`                             | 发布提交，只接受 40 位小写十六进制 SHA                                                                          |
-| `build_time`      | string  | 当前本地时区；无法获取时 UTC             | 构建时间；支持 RFC3339、`YYYY-MM-DD HH:mm:ss`、`YYYY-MM-DD`，正文统一输出 `YYYY-MM-DD HH:mm:ss ±HH:MM (时区名)` |
-| `artifact_dir`    | string  | `dist`                                   | 发布产物目录，相对路径基于 `workspace`                                                                          |
-| `artifact_layout` | string  | `single`                                 | `single`：单组件产物；`triplet`：多组件产物                                                                     |
-| `changelog_limit` | integer | `50`                                     | 每个提交分组最多展示的条数，`0` 表示不展示具体条目                                                              |
-| `first_release`   | string  | `首次发布`                               | 首次发布（没有更早的基准 Tag）时的正文文案；支持多行文本，留空使用内置「首次发布」                              |
-| `fetch_tags`      | boolean | `true`                                   | 是否尽力执行 `git fetch --tags --quiet --force`                                                                 |
-| `fetch_history`   | boolean | `true`                                   | 浅克隆时是否尽力补全 Git 历史                                                                                   |
+| 参数              | 类型    | 默认值                                   | 说明                                                                                                                                         |
+|-------------------|---------|------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------|
+| `mode`            | string  | 无，必填                                 | 输出模式：`changelog`（仅变更内容）/ `release`（完整 Release 正文）/ `issue`（发布信息 + 变更内容）/ `discussions`（同 `issue`）             |
+| `version`         | string  | 无，必填                                 | 当前版本，接受 `vX.Y.Z`、`vX.Y.Z-rc.N`、`vX.Y.Z-beta.N`、`vX.Y.Z-alpha.N`、`vX.Y.Z-nightly.YYYYMMDD`、`vYYYYMMDDHHmmss`；省略 `v` 时自动补齐 |
+| `config_file`     | string  | `.github/release-changelog.yml`          | 配置文件路径，相对 `workspace`；默认路径不存在时静默跳过，显式指定但不存在时失败                                                             |
+| `workspace`       | string  | `GITHUB_WORKSPACE`                       | Git 仓库目录；未设置 GitHub 环境变量时为 `.`                                                                                                 |
+| `out_file`        | string  | `release_body.md`                        | 正文输出文件，相对路径基于 `workspace`                                                                                                       |
+| `repo_url`        | string  | `GITHUB_SERVER_URL/GITHUB_REPOSITORY`    | 仓库页面地址                                                                                                                                 |
+| `download_base`   | string  | `{repo_url}/releases/download/{version}` | 附件下载地址前缀                                                                                                                             |
+| `stable_url`      | string  | `{repo_url}/releases`                    | 最新正式版页面地址                                                                                                                           |
+| `commit_url`      | string  | `{repo_url}/commit`                      | 提交详情页地址前缀                                                                                                                           |
+| `commit`          | string  | `GITHUB_SHA`                             | 发布提交，只接受 40 位小写十六进制 SHA                                                                                                       |
+| `build_time`      | string  | 当前本地时区；无法获取时 UTC             | 构建时间；支持 RFC3339、`YYYY-MM-DD HH:mm:ss`、`YYYY-MM-DD`，正文统一输出 `YYYY-MM-DD HH:mm:ss ±HH:MM (时区名)`                              |
+| `artifact_dir`    | string  | `dist`                                   | 发布产物目录，相对路径基于 `workspace`                                                                                                       |
+| `artifact_layout` | string  | `single`                                 | 产物表格布局：`single`（单组件）/ `triplet`（多组件，文件名第一段作为组件名）                                                                |
+| `changelog_limit` | integer | `50`                                     | 每个提交分组最多展示的条数，`0` 表示不展示具体条目                                                                                           |
+| `first_release`   | string  | 内置「首次发布」文案                     | 首次发布（没有更早的基准 Tag）时的正文文案；支持多行文本，留空使用内置文案                                                                   |
+| `fetch_tags`      | boolean | `true`                                   | 是否尽力执行 `git fetch --tags --quiet --force`                                                                                              |
+| `fetch_history`   | boolean | `true`                                   | 浅克隆时是否尽力补全 Git 历史                                                                                                                |
 
 `repo_url` 未显式设置时，Action 会从 `GITHUB_SERVER_URL` 和 `GITHUB_REPOSITORY` 自动生成，因此兼容 GitHub.com 和 GitHub Enterprise。
 
