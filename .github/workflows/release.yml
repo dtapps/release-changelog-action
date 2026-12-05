@@ -22,8 +22,17 @@ jobs:
   version-gate:
     name: 校验发布版本
     runs-on: ubuntu-26.04
+    # parse 的七个输出全部透传；tag 取 validate 校验后的结果，其余取 parse 的原始输出。
+    # tag=发布标签 / version=包版本号 / prerelease=预发布标记 / version_type=版本类型
+    # channel=发布渠道 / version_base=打包基版本 / version_pkg=合规包名
     outputs:
       tag: ${{ steps.validate.outputs.tag }}
+      version: ${{ steps.version.outputs.version }}
+      prerelease: ${{ steps.version.outputs.prerelease }}
+      version_type: ${{ steps.version.outputs.version_type }}
+      channel: ${{ steps.version.outputs.channel }}
+      version_base: ${{ steps.version.outputs.version_base }}
+      version_pkg: ${{ steps.version.outputs.version_pkg }}
     env:
       TAG_INPUT: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
     steps:
@@ -46,6 +55,17 @@ jobs:
           mode: validate
           version: ${{ steps.version.outputs.tag }}
           fetch_tags: true
+      - name: 输出版本解析摘要
+        env:
+          TAG: ${{ steps.version.outputs.tag }}
+          VERSION: ${{ steps.version.outputs.version }}
+          PRERELEASE: ${{ steps.version.outputs.prerelease }}
+          VERSION_TYPE: ${{ steps.version.outputs.version_type }}
+          CHANNEL: ${{ steps.version.outputs.channel }}
+          VERSION_BASE: ${{ steps.version.outputs.version_base }}
+          VERSION_PKG: ${{ steps.version.outputs.version_pkg }}
+        run: |
+          echo "tag=$TAG version=$VERSION prerelease=$PRERELEASE type=$VERSION_TYPE channel=$CHANNEL base=$VERSION_BASE pkg=$VERSION_PKG"
       - name: 创建 Tag
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -81,13 +101,17 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
+      # tag/version_base/channel 分别产出发布标签、基版本滚动标签和渠道滚动标签。
       - name: 构建并推送镜像
         uses: docker/build-push-action@v7
         with:
           context: .
           platforms: linux/${{ matrix.goarch }}
           push: true
-          tags: ${{ env.IMAGE_NAME }}:${{ needs['version-gate'].outputs.tag }}-${{ matrix.goarch }}
+          tags: |
+            ${{ env.IMAGE_NAME }}:${{ needs['version-gate'].outputs.tag }}-${{ matrix.goarch }}
+            ${{ env.IMAGE_NAME }}:${{ needs['version-gate'].outputs.version_base }}-${{ matrix.goarch }}
+            ${{ env.IMAGE_NAME }}:${{ needs['version-gate'].outputs.channel }}-${{ matrix.goarch }}
           provenance: false
           sbom: false
 
@@ -104,24 +128,36 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - name: 合并版本与 latest 多架构镜像
+      # tag/version_base/channel 生成三类多架构别名；prerelease 决定预发布是否抢占 latest。
+      - name: 合并版本与渠道多架构镜像
         env:
           TAG: ${{ needs['version-gate'].outputs.tag }}
+          VERSION_BASE: ${{ needs['version-gate'].outputs.version_base }}
+          VERSION_TYPE: ${{ needs['version-gate'].outputs.version_type }}
+          CHANNEL: ${{ needs['version-gate'].outputs.channel }}
+          PRERELEASE: ${{ needs['version-gate'].outputs.prerelease }}
         run: |
-          docker buildx imagetools create \
-            --tag "$IMAGE_NAME:$TAG" \
-            "$IMAGE_NAME:$TAG-amd64" \
-            "$IMAGE_NAME:$TAG-arm64"
-          docker buildx imagetools create \
-            --tag "$IMAGE_NAME:latest" \
-            "$IMAGE_NAME:$TAG-amd64" \
-            "$IMAGE_NAME:$TAG-arm64"
+          sources=("$IMAGE_NAME:$TAG-amd64" "$IMAGE_NAME:$TAG-arm64")
+          echo "版本类型：$VERSION_TYPE；渠道：$CHANNEL；预发布：$PRERELEASE"
+          for alias in "$TAG" "$VERSION_BASE" "$CHANNEL"; do
+            docker buildx imagetools create --tag "$IMAGE_NAME:$alias" "${sources[@]}"
+          done
+          if [ "$PRERELEASE" != "true" ]; then
+            docker buildx imagetools create --tag "$IMAGE_NAME:latest" "${sources[@]}"
+          fi
       - name: 检查多架构镜像
         env:
           TAG: ${{ needs['version-gate'].outputs.tag }}
+          VERSION_BASE: ${{ needs['version-gate'].outputs.version_base }}
+          CHANNEL: ${{ needs['version-gate'].outputs.channel }}
+          PRERELEASE: ${{ needs['version-gate'].outputs.prerelease }}
         run: |
-          docker buildx imagetools inspect "$IMAGE_NAME:$TAG"
-          docker buildx imagetools inspect "$IMAGE_NAME:latest"
+          for alias in "$TAG" "$VERSION_BASE" "$CHANNEL"; do
+            docker buildx imagetools inspect "$IMAGE_NAME:$alias"
+          done
+          if [ "$PRERELEASE" != "true" ]; then
+            docker buildx imagetools inspect "$IMAGE_NAME:latest"
+          fi
 
   release:
     name: 发布 Release
@@ -129,6 +165,11 @@ jobs:
     needs: [version-gate, manifest]
     env:
       TAG: ${{ needs['version-gate'].outputs.tag }}
+      VERSION: ${{ needs['version-gate'].outputs.version }}
+      VERSION_PKG: ${{ needs['version-gate'].outputs.version_pkg }}
+      VERSION_TYPE: ${{ needs['version-gate'].outputs.version_type }}
+      PRERELEASE: ${{ needs['version-gate'].outputs.prerelease }}
+      CHANNEL: ${{ needs['version-gate'].outputs.channel }}
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
       - name: 检出代码
@@ -144,6 +185,13 @@ jobs:
           else
             echo "exists=false" >> "$GITHUB_OUTPUT"
           fi
+      # version_pkg 把预发布的 '-' 归一化为 '~'，作为符合包命名规则的产物文件名。
+      - name: 打包 Skill 产物
+        run: |
+          archive="github-release-changelog-action-use-$VERSION_PKG.tar.gz"
+          tar -czf "$archive" -C skills github-release-changelog-action-use
+          echo "ARCHIVE=$archive" >> "$GITHUB_ENV"
+          echo "打包产物：$archive（版本：$VERSION / 类型：$VERSION_TYPE / 渠道：$CHANNEL）"
       - name: 生成 Release 正文
         id: changelog
         uses: dtapps/release-changelog-action@main
@@ -152,6 +200,7 @@ jobs:
           version: ${{ needs['version-gate'].outputs.tag }}
           out_file: release-notes.md
           fetch_tags: false
+      # tag 作为 Release 标签；version_type 写入标题；prerelease 控制预发布与 Latest 标记。
       - name: 发布 Release
         if: steps.check.outputs.exists == 'false'
         env:
@@ -165,12 +214,20 @@ jobs:
             echo "::error::Release 正文文件不存在：$BODY_FILE"
             exit 1
           fi
-          gh release create "$TAG" \
-            --verify-tag \
-            --title "Release Changelog $TAG" \
+          release_args=(
+            --verify-tag
+            --title "Release Changelog $TAG（$VERSION_TYPE / $CHANNEL）"
             --notes-file "$BODY_FILE"
+          )
+          if [ "$PRERELEASE" = "true" ]; then
+            release_args+=(--prerelease --latest=false)
+          fi
+          gh release create "$TAG" "${release_args[@]}" "$ARCHIVE"
           echo "Release 已发布：${{ github.server_url }}/${{ github.repository }}/releases/tag/$TAG"
           echo "如需上架 Marketplace，请编辑该 Release，勾选 Publish this Action to the GitHub Marketplace 并设置分类。"
+      - name: 补充上传 Skill 产物
+        if: steps.check.outputs.exists == 'true'
+        run: gh release upload "$TAG" "$ARCHIVE" --clobber
 
   # Release 发布后，用本仓库自己的 Action 把更新内容发布到 Discussions。
   # 正文来自 release-changelog 的 discussions 模式，本 Action 只负责按标题幂等创建或更新。
@@ -237,8 +294,12 @@ jobs:
     continue-on-error: true
     permissions:
       contents: read
+    # version 作为包版本号写入 SKILL.md；channel / version_type 进入发布说明。
     env:
       TAG: ${{ needs['version-gate'].outputs.tag }}
+      VERSION: ${{ needs['version-gate'].outputs.version }}
+      VERSION_TYPE: ${{ needs['version-gate'].outputs.version_type }}
+      CHANNEL: ${{ needs['version-gate'].outputs.channel }}
       SKILLHUB_HOST: https://api.skillhub.cn
       SKILL_DIR: skills/github-release-changelog-action-use
     steps:
@@ -248,8 +309,7 @@ jobs:
           ref: ${{ needs['version-gate'].outputs.tag }}
       - name: 同步 Skill 版本
         run: |
-          version="${TAG#v}"
-          SKILL_VERSION="$version" python3 - <<'PY'
+          SKILL_VERSION="$VERSION" python3 - <<'PY'
           import os
           import re
           from pathlib import Path
@@ -281,7 +341,7 @@ jobs:
       - name: 预检 Skill
         run: skillhub publish "$SKILL_DIR" --dry-run
       - name: 发布 Skill
-        run: skillhub publish "$SKILL_DIR" --changelog "发布 $TAG"
+        run: skillhub publish "$SKILL_DIR" --changelog "发布 $TAG（$VERSION_TYPE / $CHANNEL）"
 
   clawhub-config:
     name: 检查 ClawHub Token
@@ -310,8 +370,14 @@ jobs:
     continue-on-error: true
     permissions:
       contents: read
+    # channel 决定 Skill 标签：正式版保持 latest，预发布使用 rc/beta/alpha/nightly。
     env:
       TAG: ${{ needs['version-gate'].outputs.tag }}
+      VERSION: ${{ needs['version-gate'].outputs.version }}
+      VERSION_TYPE: ${{ needs['version-gate'].outputs.version_type }}
+      CHANNEL: ${{ needs['version-gate'].outputs.channel }}
+      SKILL_TAGS: ${{ needs['version-gate'].outputs.channel == 'stable' && 'latest' || needs['version-gate'].outputs.channel
+        }}
       SKILL_DIR: skills/github-release-changelog-action-use
     steps:
       - name: 检出代码
@@ -321,8 +387,7 @@ jobs:
       - name: 同步 Skill 版本
         id: skill
         run: |
-          version="${TAG#v}"
-          SKILL_VERSION="$version" python3 - <<'PY'
+          SKILL_VERSION="$VERSION" python3 - <<'PY'
           import os
           import re
           from pathlib import Path
@@ -382,7 +447,7 @@ jobs:
             --slug "$SKILL_SLUG" \
             --name "$SKILL_NAME" \
             --version "$SKILL_VERSION" \
-            --tags latest \
+            --tags "$SKILL_TAGS" \
             --dry-run
       - name: 发布 Skill
         env:
@@ -394,8 +459,8 @@ jobs:
             --slug "$SKILL_SLUG" \
             --name "$SKILL_NAME" \
             --version "$SKILL_VERSION" \
-            --tags latest \
-            --changelog "发布 $TAG"
+            --tags "$SKILL_TAGS" \
+            --changelog "发布 $TAG（$VERSION_TYPE / $CHANNEL）"
 
   secure-skills-config:
     name: 检查 360 Secure Skills Token
@@ -424,8 +489,12 @@ jobs:
     continue-on-error: true
     permissions:
       contents: read
+    # version 作为包版本号；channel / version_type 进入发布说明。
     env:
       TAG: ${{ needs['version-gate'].outputs.tag }}
+      VERSION: ${{ needs['version-gate'].outputs.version }}
+      VERSION_TYPE: ${{ needs['version-gate'].outputs.version_type }}
+      CHANNEL: ${{ needs['version-gate'].outputs.channel }}
       SKILL_DIR: skills/github-release-changelog-action-use
     steps:
       - name: 检出代码
@@ -435,8 +504,7 @@ jobs:
       - name: 同步 Skill 版本
         id: skill
         run: |
-          version="${TAG#v}"
-          SKILL_VERSION="$version" python3 - <<'PY'
+          SKILL_VERSION="$VERSION" python3 - <<'PY'
           import os
           import re
           from pathlib import Path
@@ -496,4 +564,4 @@ jobs:
             --slug "$SKILL_SLUG" \
             --name "$SKILL_NAME" \
             --version "$SKILL_VERSION" \
-            --changelog "发布 $TAG"
+            --changelog "发布 $TAG（$VERSION_TYPE / $CHANNEL）"
