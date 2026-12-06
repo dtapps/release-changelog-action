@@ -76,10 +76,76 @@ func TestReadSettingsConfigFileInvalid(t *testing.T) {
 	if err := os.MkdirAll(filepath.Join(workspace, ".github"), 0o750); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(workspace, defaultConfigFile), []byte("unknown_key: x\n"), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(workspace, defaultConfigBase+".yml"), []byte("unknown_key: x\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if _, _, err := readSettings(); err == nil || !strings.Contains(err.Error(), "解析配置文件") {
+		t.Fatalf("err = %v", err)
+	}
+}
+
+func TestReadSettingsConfigFileEmpty(t *testing.T) {
+	clearInputEnv(t)
+	workspace := t.TempDir()
+	t.Setenv("INPUT_WORKSPACE", workspace)
+	t.Setenv("INPUT_MODE", "changelog")
+	t.Setenv("INPUT_VERSION", "v1.2.3")
+	if err := os.MkdirAll(filepath.Join(workspace, ".github"), 0o750); err != nil {
+		t.Fatal(err)
+	}
+
+	// 空文件按未配置处理，回落到内置默认值
+	if err := os.WriteFile(filepath.Join(workspace, defaultConfigBase+".yml"), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cfg, _, err := readSettings()
+	if err != nil || cfg.changelogLimit != 50 {
+		t.Fatalf("空配置文件：cfg = %+v, err = %v", cfg, err)
+	}
+
+	// 只有注释同样按未配置处理
+	if err := os.WriteFile(filepath.Join(workspace, defaultConfigBase+".yml"), []byte("# 全部注释\n# out_file: x.md\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cfg, _, err = readSettings()
+	if err != nil || cfg.changelogLimit != 50 {
+		t.Fatalf("注释配置文件：cfg = %+v, err = %v", cfg, err)
+	}
+}
+
+func TestReadSettingsConfigFileDefaultExts(t *testing.T) {
+	clearInputEnv(t)
+	workspace := t.TempDir()
+	t.Setenv("INPUT_WORKSPACE", workspace)
+	t.Setenv("INPUT_MODE", "changelog")
+	t.Setenv("INPUT_VERSION", "v1.2.3")
+	if err := os.MkdirAll(filepath.Join(workspace, ".github"), 0o750); err != nil {
+		t.Fatal(err)
+	}
+
+	// 只有 .yaml 时也能读到默认配置
+	yamlPath := filepath.Join(workspace, defaultConfigBase+".yaml")
+	if err := os.WriteFile(yamlPath, []byte("changelog_limit: 20\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cfg, _, err := readSettings()
+	if err != nil || cfg.changelogLimit != 20 || cfg.configFile != yamlPath {
+		t.Fatalf("cfg = %+v, err = %v", cfg, err)
+	}
+
+	// .yml 与 .yaml 同时存在时优先 .yml
+	ymlPath := filepath.Join(workspace, defaultConfigBase+".yml")
+	if err := os.WriteFile(ymlPath, []byte("changelog_limit: 10\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cfg, _, err = readSettings()
+	if err != nil || cfg.changelogLimit != 10 || cfg.configFile != ymlPath {
+		t.Fatalf("cfg = %+v, err = %v", cfg, err)
+	}
+
+	// 显式指定只支持 .yml / .yaml
+	t.Setenv("INPUT_CONFIG_FILE", "config.json")
+	if _, _, err := readSettings(); err == nil || !strings.Contains(err.Error(), "只支持 .yml / .yaml") {
 		t.Fatalf("err = %v", err)
 	}
 }

@@ -175,7 +175,7 @@ func readSettings() (settings, changelog.Version, error) {
 	// 优先级：with 参数（INPUT_* 环境变量）> 配置文件 mode 细分 > 配置文件全局 > 内置默认值。
 	// 这里先合并配置文件，后面再用非空环境变量覆盖。
 	configFileValue := strings.TrimSpace(os.Getenv("INPUT_CONFIG_FILE"))
-	if err := mergeConfigFile(workspace, configFileValue, configFileValue != "", cfg.mode, &cfg); err != nil {
+	if err := mergeConfigFile(workspace, configFileValue, cfg.mode, &cfg); err != nil {
 		return settings{}, changelog.Version{}, err
 	}
 

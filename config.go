@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -12,7 +13,10 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-const defaultConfigFile = ".github/release-changelog.yml"
+const defaultConfigBase = ".github/release-changelog"
+
+// configFileExts 是配置文件支持的扩展名，未显式指定 config_file 时按此顺序查找默认路径。
+var configFileExts = []string{".yml", ".yaml"}
 
 // fileConfig 是配置文件中可配置的参数，指针类型用于区分“未配置”和“配置为空”。
 type fileConfig struct {
@@ -41,29 +45,24 @@ type configFile struct {
 }
 
 // mergeConfigFile 读取配置文件并把全局配置和当前模式的细分配置合并进 cfg。
-// 未显式指定且默认路径不存在时跳过；显式指定的路径必须存在。
-func mergeConfigFile(workspace, configValue string, explicit bool, mode string, cfg *settings) error {
-	path := configValue
-	if path == "" {
-		path = defaultConfigFile
+// config_file 未传值时依次尝试默认路径 .github/release-changelog.yml / .yaml，都不存在则跳过；
+// 显式传值时文件必须存在，且扩展名只能是 .yml / .yaml。
+func mergeConfigFile(workspace, configValue, mode string, cfg *settings) error {
+	if configValue != "" && !hasConfigExt(configValue) {
+		return fmt.Errorf("配置文件只支持 .yml / .yaml 扩展名: %s", configValue)
 	}
-	if !filepath.IsAbs(path) {
-		path = filepath.Join(workspace, path)
-	}
-	data, err := os.ReadFile(path) // #nosec G304,G703 -- 路径来自 config_file 参数，读取用户指定的配置文件是 Action 预期行为。
+	path, data, found, err := readConfigFile(workspace, configValue)
 	if err != nil {
-		if errors.Is(err, fs.ErrNotExist) && !explicit {
-			return nil
-		}
-		if errors.Is(err, fs.ErrNotExist) {
-			return fmt.Errorf("配置文件不存在: %s", path)
-		}
-		return fmt.Errorf("读取配置文件失败: %w", err)
+		return err
+	}
+	if !found {
+		return nil
 	}
 	var file configFile
 	decoder := yaml.NewDecoder(bytes.NewReader(data))
 	decoder.KnownFields(true)
-	if err := decoder.Decode(&file); err != nil {
+	// 空文件或只有注释时 Decode 返回 io.EOF，按“没有配置项”处理，不视为错误。
+	if err := decoder.Decode(&file); err != nil && !errors.Is(err, io.EOF) {
 		return fmt.Errorf("解析配置文件 %s 失败: %w", path, err)
 	}
 	applyFileConfig(cfg, &file.fileConfig)
@@ -87,6 +86,43 @@ func mergeConfigFile(workspace, configValue string, explicit bool, mode string, 
 	}
 	cfg.configFile = path
 	return nil
+}
+
+// readConfigFile 读取第一个存在的配置文件：显式传值时只读该路径，未传值时按 .yml / .yaml 顺序查找默认路径。
+func readConfigFile(workspace, configValue string) (string, []byte, bool, error) {
+	candidates := []string{configValue}
+	if configValue == "" {
+		candidates = nil
+		for _, ext := range configFileExts {
+			candidates = append(candidates, defaultConfigBase+ext)
+		}
+	}
+	for _, candidate := range candidates {
+		path := candidate
+		if !filepath.IsAbs(path) {
+			path = filepath.Join(workspace, path)
+		}
+		data, err := os.ReadFile(path) // #nosec G304,G703 -- 读取用户指定或约定的配置文件是 Action 预期行为。
+		switch {
+		case err == nil:
+			return path, data, true, nil
+		case !errors.Is(err, fs.ErrNotExist):
+			return "", nil, false, fmt.Errorf("读取配置文件失败: %w", err)
+		case configValue != "":
+			return "", nil, false, fmt.Errorf("配置文件不存在: %s", path)
+		}
+	}
+	return "", nil, false, nil
+}
+
+// hasConfigExt 判断配置文件的扩展名是否是支持的 .yml / .yaml。
+func hasConfigExt(path string) bool {
+	switch strings.ToLower(filepath.Ext(path)) {
+	case ".yml", ".yaml":
+		return true
+	default:
+		return false
+	}
 }
 
 func applyFileConfig(cfg *settings, fc *fileConfig) {

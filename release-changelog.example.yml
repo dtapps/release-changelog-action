@@ -1,5 +1,5 @@
 # release-changelog 配置文件完整示例
-# 通过 with 的 config_file 指定路径，默认 .github/release-changelog.yml
+# 通过 with 的 config_file 指定路径；未指定时依次尝试 .github/release-changelog.yml、.github/release-changelog.yaml（只支持 .yml / .yaml）
 # 优先级：with 参数 > 对应 mode 细分配置 > 全局配置 > 内置默认值
 # 顶层键为全局配置（对所有模式生效），changelog / release / issue 为模式细分配置
 
