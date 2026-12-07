@@ -52,7 +52,7 @@ func TestListArtifactsSortsAndFilters(t *testing.T) {
 	} {
 		writeArtifact(t, dir, name, "x")
 	}
-	items, err := listArtifacts(dir, "single")
+	items, err := listArtifacts(dir, "single", ArtifactFilter{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -69,8 +69,43 @@ func TestListArtifactsSortsAndFilters(t *testing.T) {
 func TestListArtifactsRejectsEmpty(t *testing.T) {
 	dir := t.TempDir()
 	writeArtifact(t, dir, "SHA256SUMS", "x")
-	if _, err := listArtifacts(dir, "single"); err == nil {
+	if _, err := listArtifacts(dir, "single", ArtifactFilter{}); err == nil {
 		t.Fatal("expected empty artifact error")
+	}
+}
+
+func TestListArtifactsExcludesExactNameAndPrefix(t *testing.T) {
+	dir := t.TempDir()
+	for _, name := range []string{
+		"App-linux-amd64.tar.gz", "App-linux-arm64.tar.gz", "App-windows-amd64.exe.zip",
+		"App-darwin-arm64.zip", "App-debug-linux-amd64.tar.gz",
+	} {
+		writeArtifact(t, dir, name, "x")
+	}
+	items, err := listArtifacts(dir, "single", ArtifactFilter{
+		Exclude:       []string{"App-linux-amd64.tar.gz"},
+		ExcludePrefix: []string{"App-debug", "App-windows"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var names []string
+	for _, item := range items {
+		names = append(names, item.Name)
+	}
+	want := []string{"App-linux-arm64.tar.gz", "App-darwin-arm64.zip"}
+	if strings.Join(names, ",") != strings.Join(want, ",") {
+		t.Fatalf("names = %v, want %v", names, want)
+	}
+}
+
+func TestListArtifactsReportsFullyExcluded(t *testing.T) {
+	dir := t.TempDir()
+	writeArtifact(t, dir, "App-linux-amd64.tar.gz", "x")
+	writeArtifact(t, dir, "App-windows-amd64.exe.zip", "x")
+	_, err := listArtifacts(dir, "single", ArtifactFilter{ExcludePrefix: []string{"App-"}})
+	if err == nil || !strings.Contains(err.Error(), "全部排除") {
+		t.Fatalf("err = %v, want fully excluded error", err)
 	}
 }
 
@@ -79,7 +114,7 @@ func TestListArtifactsTripletSortsByComponent(t *testing.T) {
 	for _, name := range []string{"reporter-linux-amd64.tar.gz", "backend-darwin-arm64.tar.gz", "backend-linux-amd64.tar.gz"} {
 		writeArtifact(t, dir, name, "x")
 	}
-	items, err := listArtifacts(dir, "triplet")
+	items, err := listArtifacts(dir, "triplet", ArtifactFilter{})
 	if err != nil {
 		t.Fatal(err)
 	}

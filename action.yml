@@ -57,6 +57,14 @@ inputs:
     description: '产物布局：single / triplet'
     required: false
     default: 'single'
+  artifact_exclude:
+    description: '不进下载表格的完整文件名，多个用英文逗号分隔；只做精确匹配，未配置或配置为空时使用默认值 SHA256SUMS,BUILD_TIME,GIT_COMMIT'
+    required: false
+    default: ''
+  artifact_exclude_prefix:
+    description: '不进下载表格的文件名前缀，多个用英文逗号分隔；文件名以任一项开头即排除，未配置或配置为空时使用默认值 updater-'
+    required: false
+    default: ''
   changelog_limit:
     description: '每个提交分组最多展示的条数；0 表示不展示具体条目'
     required: false

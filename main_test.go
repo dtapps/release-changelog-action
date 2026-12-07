@@ -47,7 +47,8 @@ func clearInputEnv(t *testing.T) {
 		"INPUT_MODE", "INPUT_VERSION", "INPUT_WORKSPACE", "INPUT_OUT_FILE",
 		"INPUT_REPO_URL", "INPUT_DOWNLOAD_BASE", "INPUT_STABLE_URL",
 		"INPUT_COMMIT_URL", "INPUT_COMMIT", "INPUT_BUILD_TIME", "INPUT_ARTIFACT_DIR",
-		"INPUT_ARTIFACT_LAYOUT", "INPUT_CHANGELOG_LIMIT", "INPUT_FETCH_TAGS", "INPUT_FETCH_HISTORY",
+		"INPUT_ARTIFACT_LAYOUT", "INPUT_ARTIFACT_EXCLUDE", "INPUT_ARTIFACT_EXCLUDE_PREFIX",
+		"INPUT_CHANGELOG_LIMIT", "INPUT_FETCH_TAGS", "INPUT_FETCH_HISTORY",
 		"INPUT_CONFIG_FILE", "INPUT_FIRST_RELEASE",
 		"GITHUB_WORKSPACE", "GITHUB_SERVER_URL", "GITHUB_REPOSITORY", "GITHUB_SHA", "GITHUB_OUTPUT",
 	} {
@@ -72,13 +73,15 @@ func TestRunPrintsTimeInfoToStderr(t *testing.T) {
 
 func TestPrintSettings(t *testing.T) {
 	cfg := settings{
-		mode:           modeChangelog,
-		workspace:      "/workspace",
-		outFile:        "/workspace/release_body.md",
-		artifactLayout: "single",
-		changelogLimit: 50,
-		fetchTags:      true,
-		fetchHistory:   true,
+		mode:                  modeChangelog,
+		workspace:             "/workspace",
+		outFile:               "/workspace/release_body.md",
+		artifactLayout:        "single",
+		artifactExclude:       []string{"App-linux-amd64.tar.gz"},
+		artifactExcludePrefix: []string{"App-debug"},
+		changelogLimit:        50,
+		fetchTags:             true,
+		fetchHistory:          true,
 	}
 	version, _ := changelog.ParseVersion("v1.2.3")
 	var output bytes.Buffer
@@ -90,6 +93,8 @@ func TestPrintSettings(t *testing.T) {
 		"workspace=/workspace",
 		"out_file=/workspace/release_body.md",
 		"changelog_limit=50",
+		"artifact_exclude=App-linux-amd64.tar.gz",
+		"artifact_exclude_prefix=App-debug",
 		"fetch_tags=true",
 		"fetch_history=true",
 	} {
@@ -117,7 +122,7 @@ func TestPrintSettingsEscapesMultilineFirstRelease(t *testing.T) {
 	if !strings.Contains(output.String(), `first_release="第一行\n第二行"（首次发布正文）`) {
 		t.Errorf("printSettings() should escape newlines: %q", output.String())
 	}
-	if strings.Count(output.String(), "\n") != strings.Count("输入参数:\nmode=\nversion=\nconfig_file=\nworkspace=\nout_file=\nrepo_url=\ndownload_base=\nstable_url=\ncommit_url=\ncommit=\nbuild_time=\nartifact_dir=\nartifact_layout=\nchangelog_limit=\nfetch_tags=\nfetch_history=\nfirst_release=\n", "\n") {
+	if strings.Count(output.String(), "\n") != strings.Count("输入参数:\nmode=\nversion=\nconfig_file=\nworkspace=\nout_file=\nrepo_url=\ndownload_base=\nstable_url=\ncommit_url=\ncommit=\nbuild_time=\nartifact_dir=\nartifact_layout=\nartifact_exclude=\nartifact_exclude_prefix=\nchangelog_limit=\nfetch_tags=\nfetch_history=\nfirst_release=\n", "\n") {
 		t.Errorf("printSettings() should print exactly one line per setting: %q", output.String())
 	}
 }
@@ -246,11 +251,62 @@ func TestReadSettingsDefaults(t *testing.T) {
 	if cfg.changelogLimit != 50 || !cfg.fetchTags || !cfg.fetchHistory || cfg.artifactLayout != "single" {
 		t.Fatalf("defaults = %+v", cfg)
 	}
+	if strings.Join(cfg.artifactExclude, ",") != "SHA256SUMS,BUILD_TIME,GIT_COMMIT" || strings.Join(cfg.artifactExcludePrefix, ",") != "updater-" {
+		t.Fatalf("artifact exclude defaults = %+v", cfg)
+	}
 	if cfg.workspace != workspace || cfg.commit != strings.Repeat("a", 40) {
 		t.Fatalf("GitHub defaults = %+v", cfg)
 	}
 	if version.Tag != "v1.2.3" || version.Prerelease {
 		t.Fatalf("version = %+v", version)
+	}
+}
+
+func TestReadSettingsArtifactExclude(t *testing.T) {
+	clearInputEnv(t)
+	workspace := t.TempDir()
+	t.Setenv("INPUT_MODE", "changelog")
+	t.Setenv("INPUT_VERSION", "v1.2.3")
+	t.Setenv("GITHUB_WORKSPACE", workspace)
+	configPath := filepath.Join(workspace, ".github")
+	if err := os.MkdirAll(configPath, 0o750); err != nil {
+		t.Fatal(err)
+	}
+	content := "artifact_exclude: App-linux-amd64.tar.gz, app-debug\nartifact_exclude_prefix: App-windows-\n"
+	if err := os.WriteFile(filepath.Join(configPath, "release-changelog.yml"), []byte(content), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cfg, _, err := readSettings()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Join(cfg.artifactExclude, ",") != "App-linux-amd64.tar.gz,app-debug" || strings.Join(cfg.artifactExcludePrefix, ",") != "App-windows-" {
+		t.Fatalf("cfg = %+v", cfg)
+	}
+
+	// with 参数整体覆盖配置文件
+	t.Setenv("INPUT_ARTIFACT_EXCLUDE", " only-this.zip , ,")
+	t.Setenv("INPUT_ARTIFACT_EXCLUDE_PREFIX", "tmp-, debug-")
+	cfg, _, err = readSettings()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Join(cfg.artifactExclude, ",") != "only-this.zip" || strings.Join(cfg.artifactExcludePrefix, ",") != "tmp-,debug-" {
+		t.Fatalf("cfg = %+v", cfg)
+	}
+
+	// 配置为空字符串时回退默认排除规则
+	t.Setenv("INPUT_ARTIFACT_EXCLUDE", "")
+	t.Setenv("INPUT_ARTIFACT_EXCLUDE_PREFIX", "")
+	if err := os.WriteFile(filepath.Join(configPath, "release-changelog.yml"), []byte("artifact_exclude: \"\"\nartifact_exclude_prefix: \"\"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cfg, _, err = readSettings()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Join(cfg.artifactExclude, ",") != "SHA256SUMS,BUILD_TIME,GIT_COMMIT" || strings.Join(cfg.artifactExcludePrefix, ",") != "updater-" {
+		t.Fatalf("cfg = %+v, want default excludes", cfg)
 	}
 }
 

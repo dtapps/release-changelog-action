@@ -114,25 +114,27 @@ The `discussions` mode is identical to `issue`; simply change `mode` to `discuss
 
 GitHub Actions converts `with` parameters into `INPUT_*` environment variables. Boolean values use `true` / `false`.
 
-| Parameter         | Type    | Default                                     | Description                                                                                                                                                                                            |
-|-------------------|---------|---------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| `mode`            | string  | None, required                              | Output mode: `changelog` (changelog content only) / `release` (full Release body) / `issue` (release information + changelog) / `discussions` (same as `issue`)                                        |
-| `version`         | string  | None, required                              | Current version, accepting `vX.Y.Z`, `vX.Y.Z-rc.N`, `vX.Y.Z-beta.N`, `vX.Y.Z-alpha.N`, `vX.Y.Z-nightly.YYYYMMDD`, `vYYYYMMDDHHmmss`; a missing `v` prefix is added automatically                       |
-| `config_file`     | string  | `.github/release-changelog.{yml,yaml}`      | Config file path, relative to `workspace`, only `.yml` / `.yaml` are supported; when unset, `.yml` then `.yaml` are tried and all-missing is skipped silently; an explicitly specified path must exist |
-| `workspace`       | string  | `GITHUB_WORKSPACE`                          | Git repository directory; defaults to `.` when GitHub environment variables are not set                                                                                                                |
-| `out_file`        | string  | `release_body.md`                           | Body output file; relative paths are based on `workspace`                                                                                                                                              |
-| `repo_url`        | string  | `GITHUB_SERVER_URL/GITHUB_REPOSITORY`       | Repository page URL                                                                                                                                                                                    |
-| `download_base`   | string  | `{repo_url}/releases/download/{version}`    | Download URL prefix for artifacts                                                                                                                                                                      |
-| `stable_url`      | string  | `{repo_url}/releases`                       | Latest stable release page URL                                                                                                                                                                         |
-| `commit_url`      | string  | `{repo_url}/commit`                         | Commit detail page URL prefix                                                                                                                                                                          |
-| `commit`          | string  | `GITHUB_SHA`                                | Release commit; only accepts a 40-character lowercase hexadecimal SHA                                                                                                                                  |
-| `build_time`      | string  | Current local time zone; UTC if unavailable | Build time; accepts RFC3339, `YYYY-MM-DD HH:mm:ss`, `YYYY-MM-DD`; the body always outputs `YYYY-MM-DD HH:mm:ss ±HH:MM (time zone name)`                                                                |
-| `artifact_dir`    | string  | `dist`                                      | Release artifact directory; relative paths are based on `workspace`                                                                                                                                    |
-| `artifact_layout` | string  | `single`                                    | Artifact table layout: `single` (single component) / `triplet` (multiple components; the first segment of the filename is used as the component name)                                                  |
-| `changelog_limit` | integer | `50`                                        | Maximum number of entries shown per commit group; `0` hides individual entries                                                                                                                         |
-| `first_release`   | string  | Built-in "First release" text               | Body text for the first release (when no earlier baseline tag exists); supports multiline text; leave empty to use the built-in text                                                                   |
-| `fetch_tags`      | boolean | `true`                                      | Whether to best-effort run `git fetch --tags --quiet --force`                                                                                                                                          |
-| `fetch_history`   | boolean | `true`                                      | Whether to best-effort complete Git history for shallow clones                                                                                                                                         |
+| Parameter                 | Type    | Default                                     | Description                                                                                                                                                                                            |
+|---------------------------|---------|---------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `mode`                    | string  | None, required                              | Output mode: `changelog` (changelog content only) / `release` (full Release body) / `issue` (release information + changelog) / `discussions` (same as `issue`)                                        |
+| `version`                 | string  | None, required                              | Current version, accepting `vX.Y.Z`, `vX.Y.Z-rc.N`, `vX.Y.Z-beta.N`, `vX.Y.Z-alpha.N`, `vX.Y.Z-nightly.YYYYMMDD`, `vYYYYMMDDHHmmss`; a missing `v` prefix is added automatically                       |
+| `config_file`             | string  | `.github/release-changelog.{yml,yaml}`      | Config file path, relative to `workspace`, only `.yml` / `.yaml` are supported; when unset, `.yml` then `.yaml` are tried and all-missing is skipped silently; an explicitly specified path must exist |
+| `workspace`               | string  | `GITHUB_WORKSPACE`                          | Git repository directory; defaults to `.` when GitHub environment variables are not set                                                                                                                |
+| `out_file`                | string  | `release_body.md`                           | Body output file; relative paths are based on `workspace`                                                                                                                                              |
+| `repo_url`                | string  | `GITHUB_SERVER_URL/GITHUB_REPOSITORY`       | Repository page URL                                                                                                                                                                                    |
+| `download_base`           | string  | `{repo_url}/releases/download/{version}`    | Download URL prefix for artifacts                                                                                                                                                                      |
+| `stable_url`              | string  | `{repo_url}/releases`                       | Latest stable release page URL                                                                                                                                                                         |
+| `commit_url`              | string  | `{repo_url}/commit`                         | Commit detail page URL prefix                                                                                                                                                                          |
+| `commit`                  | string  | `GITHUB_SHA`                                | Release commit; only accepts a 40-character lowercase hexadecimal SHA                                                                                                                                  |
+| `build_time`              | string  | Current local time zone; UTC if unavailable | Build time; accepts RFC3339, `YYYY-MM-DD HH:mm:ss`, `YYYY-MM-DD`; the body always outputs `YYYY-MM-DD HH:mm:ss ±HH:MM (time zone name)`                                                                |
+| `artifact_dir`            | string  | `dist`                                      | Release artifact directory; relative paths are based on `workspace`                                                                                                                                    |
+| `artifact_layout`         | string  | `single`                                    | Artifact table layout: `single` (single component) / `triplet` (multiple components; the first segment of the filename is used as the component name)                                                  |
+| `artifact_exclude`        | string  | `SHA256SUMS,BUILD_TIME,GIT_COMMIT`          | Exact file names to omit from the download table; separate multiple values with commas. Used when unset or empty                                                                                       |
+| `artifact_exclude_prefix` | string  | `updater-`                                  | File name prefixes to omit from the download table; a file is excluded when its name starts with any value. Used when unset or empty                                                                   |
+| `changelog_limit`         | integer | `50`                                        | Maximum number of entries shown per commit group; `0` hides individual entries                                                                                                                         |
+| `first_release`           | string  | Built-in "First release" text               | Body text for the first release (when no earlier baseline tag exists); supports multiline text; leave empty to use the built-in text                                                                   |
+| `fetch_tags`              | boolean | `true`                                      | Whether to best-effort run `git fetch --tags --quiet --force`                                                                                                                                          |
+| `fetch_history`           | boolean | `true`                                      | Whether to best-effort complete Git history for shallow clones                                                                                                                                         |
 
 When `repo_url` is not set explicitly, the Action derives it from `GITHUB_SERVER_URL` and `GITHUB_REPOSITORY`, so it works with both GitHub.com and GitHub Enterprise.
 
@@ -144,7 +146,7 @@ In addition to `with` parameters, the Action supports a YAML config file (only `
 
 - Top-level keys are global configuration and apply to all modes; `changelog` / `release` / `issue` / `discussions` are mode-specific sections that apply only in the corresponding mode.
 - Priority: `with` parameters > mode-specific config > global config > built-in defaults.
-- Configurable keys match the input table: `out_file`, `repo_url`, `download_base`, `stable_url`, `commit_url`, `commit`, `build_time`, `artifact_dir`, `artifact_layout`, `changelog_limit`, `first_release`, `fetch_tags`, `fetch_history`; `mode`, `version`, `workspace`, and `config_file` can only be passed via `with`.
+- Configurable keys match the input table: `out_file`, `repo_url`, `download_base`, `stable_url`, `commit_url`, `commit`, `build_time`, `artifact_dir`, `artifact_layout`, `artifact_exclude`, `artifact_exclude_prefix`, `changelog_limit`, `first_release`, `fetch_tags`, `fetch_history`; `mode`, `version`, `workspace`, and `config_file` can only be passed via `with`.
 - Unknown keys cause parsing to fail; see the complete example in `release-changelog.example.yml` at the repository root, plus `release-changelog.changelog.example.yml`, `release-changelog.release.example.yml`, and `release-changelog.issue.example.yml`.
 - The config file is optional: when neither default extension exists, or the file is empty or comment-only, it is treated as "no config" and built-in defaults apply.
 
@@ -249,6 +251,17 @@ Detection rules:
 - For multi-component projects, use `artifact_layout: triplet`; the first segment of the filename is used as the component name.
 
 If `SHA256SUMS` exists in the artifact directory, verification commands for each platform are appended to the Release body. If no recognizable artifacts are found, `release` mode fails.
+
+Use `artifact_exclude` and `artifact_exclude_prefix` to omit artifacts from the download table. Both accept comma-separated values and only affect the table; they never move or delete files:
+
+```yaml
+artifact_exclude: App-linux-amd64.tar.gz,app-debug-linux-amd64.tar.gz  # exact file names
+artifact_exclude_prefix: App-debug,App-internal-                      # file names starting with any value
+```
+
+Defaults are `artifact_exclude: SHA256SUMS,BUILD_TIME,GIT_COMMIT` and `artifact_exclude_prefix: updater-`, used when a value is unset or empty. An explicit value replaces the default list entirely; it is not merged.
+
+`artifact_exclude` requires complete file names; prefixes only work with `artifact_exclude_prefix`. If the rules exclude every artifact, `release` mode fails with an error stating that all artifacts were excluded.
 
 ## Permissions and troubleshooting
 

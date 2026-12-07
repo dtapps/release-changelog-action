@@ -15,6 +15,10 @@ type Options struct {
 	ArtifactDir string
 	// ArtifactLayout 产物布局，single 或 triplet。
 	ArtifactLayout string
+	// ArtifactExclude 不进下载表格的完整文件名列表，精确匹配。
+	ArtifactExclude []string
+	// ArtifactExcludePrefix 不进下载表格的文件名前缀列表。
+	ArtifactExcludePrefix []string
 	// ChangelogLimit 每个分组最多列出的提交条数。
 	ChangelogLimit int
 	// FirstRelease 首次发布（无更早基准 Tag）时的自定义正文。

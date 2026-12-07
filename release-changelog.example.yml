@@ -21,6 +21,8 @@ release:
   repo_url: https://github.com/dtapps/release-changelog-action
   artifact_dir: dist
   artifact_layout: single # single：平台/架构表格；triplet：组件/平台/架构表格
+  # artifact_exclude: App-linux-amd64.tar.gz # 不进下载表格的完整文件名，多个用英文逗号分隔；默认 SHA256SUMS,BUILD_TIME,GIT_COMMIT
+  # artifact_exclude_prefix: App-debug,App-internal- # 文件名以任一项开头即不进下载表格；默认 updater-
 
 # ---- issue 模式细分 ----
 issue:

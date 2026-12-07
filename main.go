@@ -19,25 +19,33 @@ const (
 	modeDiscussions = "discussions"
 )
 
+// 未配置排除规则时使用的默认值。
+var (
+	defaultArtifactExclude       = []string{"SHA256SUMS", "BUILD_TIME", "GIT_COMMIT"}
+	defaultArtifactExcludePrefix = []string{"updater-"}
+)
+
 // settings 是 Action 的输入配置，字段为解析后的最终值。
 type settings struct {
-	mode           string
-	version        string
-	workspace      string
-	outFile        string
-	repoURL        string
-	downloadBase   string
-	stableURL      string
-	commitURL      string
-	commit         string
-	buildTime      string
-	artifactDir    string
-	artifactLayout string
-	changelogLimit int
-	fetchTags      bool
-	fetchHistory   bool
-	firstRelease   string
-	configFile     string
+	mode                  string
+	version               string
+	workspace             string
+	outFile               string
+	repoURL               string
+	downloadBase          string
+	stableURL             string
+	commitURL             string
+	commit                string
+	buildTime             string
+	artifactDir           string
+	artifactLayout        string
+	artifactExclude       []string
+	artifactExcludePrefix []string
+	changelogLimit        int
+	fetchTags             bool
+	fetchHistory          bool
+	firstRelease          string
+	configFile            string
 }
 
 func main() {
@@ -108,16 +116,18 @@ func isIssueLike(mode string) bool {
 // options 把配置层参数转换为库需要的生成参数。
 func (cfg settings) options() changelog.Options {
 	return changelog.Options{
-		RepoURL:        cfg.repoURL,
-		CommitURL:      cfg.commitURL,
-		DownloadBase:   cfg.downloadBase,
-		StableURL:      cfg.stableURL,
-		ArtifactDir:    cfg.artifactDir,
-		ArtifactLayout: cfg.artifactLayout,
-		ChangelogLimit: cfg.changelogLimit,
-		FirstRelease:   cfg.firstRelease,
-		BuildTime:      cfg.buildTime,
-		Commit:         cfg.commit,
+		RepoURL:               cfg.repoURL,
+		CommitURL:             cfg.commitURL,
+		DownloadBase:          cfg.downloadBase,
+		StableURL:             cfg.stableURL,
+		ArtifactDir:           cfg.artifactDir,
+		ArtifactLayout:        cfg.artifactLayout,
+		ArtifactExclude:       cfg.artifactExclude,
+		ArtifactExcludePrefix: cfg.artifactExcludePrefix,
+		ChangelogLimit:        cfg.changelogLimit,
+		FirstRelease:          cfg.firstRelease,
+		BuildTime:             cfg.buildTime,
+		Commit:                cfg.commit,
 	}
 }
 
@@ -137,6 +147,8 @@ func printSettings(w io.Writer, cfg settings, version changelog.Version) {
 	_, _ = fmt.Fprintf(w, "  build_time=%s（构建时间）\n", cfg.buildTime)
 	_, _ = fmt.Fprintf(w, "  artifact_dir=%s（制品目录）\n", cfg.artifactDir)
 	_, _ = fmt.Fprintf(w, "  artifact_layout=%s（制品布局）\n", cfg.artifactLayout)
+	_, _ = fmt.Fprintf(w, "  artifact_exclude=%s（精确排除的制品文件名）\n", strings.Join(cfg.artifactExclude, ","))
+	_, _ = fmt.Fprintf(w, "  artifact_exclude_prefix=%s（按前缀排除的制品文件名）\n", strings.Join(cfg.artifactExcludePrefix, ","))
 	_, _ = fmt.Fprintf(w, "  changelog_limit=%d（变更日志条数上限）\n", cfg.changelogLimit)
 	_, _ = fmt.Fprintf(w, "  fetch_tags=%t（是否拉取 Tag）\n", cfg.fetchTags)
 	_, _ = fmt.Fprintf(w, "  fetch_history=%t（是否补全历史）\n", cfg.fetchHistory)
@@ -208,6 +220,19 @@ func readSettings() (settings, changelog.Version, error) {
 	}
 	if value := strings.TrimSpace(os.Getenv("INPUT_ARTIFACT_LAYOUT")); value != "" {
 		cfg.artifactLayout = value
+	}
+	if value := strings.TrimSpace(os.Getenv("INPUT_ARTIFACT_EXCLUDE")); value != "" {
+		cfg.artifactExclude = splitList(value)
+	}
+	if value := strings.TrimSpace(os.Getenv("INPUT_ARTIFACT_EXCLUDE_PREFIX")); value != "" {
+		cfg.artifactExcludePrefix = splitList(value)
+	}
+	// 未配置或配置为空时回退到默认排除规则。
+	if len(cfg.artifactExclude) == 0 {
+		cfg.artifactExclude = defaultArtifactExclude
+	}
+	if len(cfg.artifactExcludePrefix) == 0 {
+		cfg.artifactExcludePrefix = defaultArtifactExcludePrefix
 	}
 	if cfg.repoURL == "" {
 		cfg.repoURL = githubRepositoryURL()
@@ -372,6 +397,17 @@ func getEnv(key, fallback string) string {
 		return value
 	}
 	return fallback
+}
+
+// splitList 按逗号拆分多值参数，去掉前后空格和空项。
+func splitList(value string) []string {
+	var items []string
+	for item := range strings.SplitSeq(value, ",") {
+		if item = strings.TrimSpace(item); item != "" {
+			items = append(items, item)
+		}
+	}
+	return items
 }
 
 func firstEnv(keys ...string) string {

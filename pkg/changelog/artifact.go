@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 )
@@ -21,18 +22,45 @@ type Artifact struct {
 	App       string
 }
 
-func listArtifacts(dir, layout string) ([]Artifact, error) {
+// ArtifactFilter 是下载表格的排除规则。
+// Exclude 按完整文件名精确匹配，ExcludePrefix 按文件名前缀匹配，命中任意一条即排除。
+type ArtifactFilter struct {
+	Exclude       []string
+	ExcludePrefix []string
+}
+
+// Excluded 判断文件名是否命中排除规则。
+func (f ArtifactFilter) Excluded(name string) bool {
+	if slices.Contains(f.Exclude, name) {
+		return true
+	}
+	for _, prefix := range f.ExcludePrefix {
+		if strings.HasPrefix(name, prefix) {
+			return true
+		}
+	}
+	return false
+}
+
+// listArtifacts 读取目录下的可发布产物。
+// layout 为 triplet 时把包名首段作为组件名，用于多组件仓库的产物表格；filter 命中的文件不进入结果。
+func listArtifacts(dir, layout string, filter ArtifactFilter) ([]Artifact, error) {
 	entries, err := os.ReadDir(dir)
 	if err != nil {
 		return nil, fmt.Errorf("读取产物目录失败: %w", err)
 	}
 	var artifacts []Artifact
+	excluded := 0
 	for _, entry := range entries {
 		if entry.IsDir() {
 			continue
 		}
 		item := Artifact{Name: entry.Name(), Path: filepath.Join(dir, entry.Name())}
 		if !parseArtifact(&item) {
+			continue
+		}
+		if filter.Excluded(item.Name) {
+			excluded++
 			continue
 		}
 		info, err := entry.Info()
@@ -46,6 +74,9 @@ func listArtifacts(dir, layout string) ([]Artifact, error) {
 		artifacts = append(artifacts, item)
 	}
 	if len(artifacts) == 0 {
+		if excluded > 0 {
+			return nil, fmt.Errorf("产物目录 %s 的制品已被 artifact_exclude / artifact_exclude_prefix 全部排除", dir)
+		}
 		return nil, fmt.Errorf("产物目录 %s 没有可发布的压缩包或安装包", dir)
 	}
 	sort.Slice(artifacts, func(i, j int) bool {

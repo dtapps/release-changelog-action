@@ -20,19 +20,21 @@ var configFileExts = []string{".yml", ".yaml"}
 
 // fileConfig 是配置文件中可配置的参数，指针类型用于区分“未配置”和“配置为空”。
 type fileConfig struct {
-	OutFile        *string `yaml:"out_file"`
-	RepoURL        *string `yaml:"repo_url"`
-	DownloadBase   *string `yaml:"download_base"`
-	StableURL      *string `yaml:"stable_url"`
-	CommitURL      *string `yaml:"commit_url"`
-	Commit         *string `yaml:"commit"`
-	BuildTime      *string `yaml:"build_time"`
-	ArtifactDir    *string `yaml:"artifact_dir"`
-	ArtifactLayout *string `yaml:"artifact_layout"`
-	ChangelogLimit *int    `yaml:"changelog_limit"`
-	FetchTags      *bool   `yaml:"fetch_tags"`
-	FetchHistory   *bool   `yaml:"fetch_history"`
-	FirstRelease   *string `yaml:"first_release"`
+	OutFile               *string `yaml:"out_file"`
+	RepoURL               *string `yaml:"repo_url"`
+	DownloadBase          *string `yaml:"download_base"`
+	StableURL             *string `yaml:"stable_url"`
+	CommitURL             *string `yaml:"commit_url"`
+	Commit                *string `yaml:"commit"`
+	BuildTime             *string `yaml:"build_time"`
+	ArtifactDir           *string `yaml:"artifact_dir"`
+	ArtifactLayout        *string `yaml:"artifact_layout"`
+	ArtifactExclude       *string `yaml:"artifact_exclude"`
+	ArtifactExcludePrefix *string `yaml:"artifact_exclude_prefix"`
+	ChangelogLimit        *int    `yaml:"changelog_limit"`
+	FetchTags             *bool   `yaml:"fetch_tags"`
+	FetchHistory          *bool   `yaml:"fetch_history"`
+	FirstRelease          *string `yaml:"first_release"`
 }
 
 // configFile 是配置文件的顶层结构：全局配置内联，模式细分配置按 mode 选择。
@@ -152,6 +154,12 @@ func applyFileConfig(cfg *settings, fc *fileConfig) {
 	}
 	if fc.ArtifactLayout != nil {
 		cfg.artifactLayout = *fc.ArtifactLayout
+	}
+	if fc.ArtifactExclude != nil {
+		cfg.artifactExclude = splitList(*fc.ArtifactExclude)
+	}
+	if fc.ArtifactExcludePrefix != nil {
+		cfg.artifactExcludePrefix = splitList(*fc.ArtifactExcludePrefix)
 	}
 	if fc.ChangelogLimit != nil {
 		cfg.changelogLimit = *fc.ChangelogLimit

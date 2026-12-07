@@ -20,7 +20,10 @@ func BuildRelease(repo Repository, version Version, options Options) (Result, er
 	if err != nil {
 		return result, err
 	}
-	result.Artifacts, err = listArtifacts(options.ArtifactDir, options.ArtifactLayout)
+	result.Artifacts, err = listArtifacts(options.ArtifactDir, options.ArtifactLayout, ArtifactFilter{
+		Exclude:       options.ArtifactExclude,
+		ExcludePrefix: options.ArtifactExcludePrefix,
+	})
 	if err != nil {
 		return result, err
 	}
