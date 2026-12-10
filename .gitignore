@@ -30,4 +30,3 @@ coverage.xml
 /scripts/ci/describe-artifact.sh
 /scripts/ci/render-ci-notice.sh
 /scripts/ci/goreleaser-config.sh
-/scripts/ci/generate-sha256sums.sh

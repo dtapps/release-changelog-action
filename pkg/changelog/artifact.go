@@ -122,7 +122,11 @@ func parseArtifact(item *Artifact) bool {
 	}
 	item.Arch = parts[len(parts)-1]
 	item.Platform = ""
-	if len(parts) >= 3 {
+	// fpk 是飞牛 fnOS 专属包格式，文件名即使带 linux 段也按 fnOS 展示。
+	if item.Ext == ".fpk" {
+		item.Platform = "fnOS"
+	}
+	if item.Platform == "" && len(parts) >= 3 {
 		item.Platform = platformName(parts[len(parts)-2])
 	}
 	if item.Platform == "" {

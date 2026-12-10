@@ -23,6 +23,7 @@ func TestParseArtifact(t *testing.T) {
 		{"App_amd64.deb", "Linux", "x86_64", ".deb", "App", ""},
 		{"App_x86_64.ipk", "Linux", "x86_64", ".ipk", "App", ""},
 		{"App-arm64.fpk", "fnOS", "ARM64", ".fpk", "App", ""},
+		{"FnMusicSync-0.1.34-linux-amd64.fpk", "fnOS", "x86_64", ".fpk", "FnMusicSync", ""},
 		{"App-windows-amd64-install.exe", "Windows", "x86_64", ".exe", "App", "installer"},
 		{"App-darwin-arm64.zip", "macOS", "ARM64", ".zip", "App", ""},
 		{"backend-linux-amd64.pkg.tar.zst", "Linux", "x86_64", ".pkg.tar.zst", "backend", ""},
@@ -128,6 +129,7 @@ func TestDescribeArtifact(t *testing.T) {
 		{"App-darwin-arm64.zip", "macOS 应用包（zip，解压得到 App.app）"},
 		{"App_amd64.deb", "Debian/Ubuntu 安装包（dpkg -i）"},
 		{"App-arm64.fpk", "飞牛 fnOS 应用包（应用中心 → 手动安装）"},
+		{"FnMusicSync-0.1.34-linux-amd64.fpk", "飞牛 fnOS 应用包（应用中心 → 手动安装）"},
 		{"App-linux-amd64.tar.gz", "Linux 通用包（tar.gz，解压即用）"},
 	} {
 		item := Artifact{Name: tc.name}
@@ -193,6 +195,49 @@ func TestBuildRelease(t *testing.T) {
 	}
 	if strings.Contains(body, "SHA256SUMS |") {
 		t.Fatalf("checksum file should not appear in download table:\n%s", body)
+	}
+	if strings.Contains(body, "**macOS**") {
+		t.Fatalf("没有 macOS 制品时不应出现 macOS 校验命令:\n%s", body)
+	}
+}
+
+func TestRenderReleaseChecksumCommandsFollowPlatforms(t *testing.T) {
+	version, _ := ParseVersion("v1.0.0")
+	for _, tc := range []struct {
+		name      string
+		artifacts []Artifact
+		want      []string
+		notWant   []string
+	}{
+		{"仅 Linux", []Artifact{{Name: "App-linux-amd64.tar.gz", Platform: "Linux"}}, []string{"**Linux**"}, []string{"**macOS**", "**Windows"}},
+		{"仅 macOS", []Artifact{{Name: "App-darwin-arm64.zip", Platform: "macOS"}}, []string{"**macOS**"}, []string{"**Linux**", "**Windows"}},
+		{"fnOS 归入 sha256sum", []Artifact{{Name: "App-arm64.fpk", Platform: "fnOS"}}, []string{"**Linux**"}, []string{"**macOS**", "**Windows"}},
+		{"Windows 逐文件列出", []Artifact{
+			{Name: "App-windows-amd64.exe.zip", Platform: "Windows"},
+			{Name: "App-windows-arm64.exe.zip", Platform: "Windows"},
+		}, []string{"App-windows-amd64.exe.zip", "App-windows-arm64.exe.zip"}, []string{"**Linux**", "**macOS**"}},
+		{"未知平台回退通用命令", []Artifact{{Name: "App-freebsd-amd64.tar.gz", Platform: "freebsd"}}, []string{"**通用（Linux / Unix）**"}, []string{"**Linux**", "**macOS**", "**Windows"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			result := Result{
+				Version: version, Changelog: "首次发布", BuildTime: "2026-11-28 00:00:00 +00:00 (UTC)",
+				ArtifactLayout: "single", Artifacts: tc.artifacts, ArtifactCount: len(tc.artifacts), HasChecksums: true,
+			}
+			body, err := RenderRelease(result)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, want := range tc.want {
+				if !strings.Contains(body, want) {
+					t.Errorf("body missing %q:\n%s", want, body)
+				}
+			}
+			for _, notWant := range tc.notWant {
+				if strings.Contains(body, notWant) {
+					t.Errorf("body should not contain %q:\n%s", notWant, body)
+				}
+			}
+		})
 	}
 }
 

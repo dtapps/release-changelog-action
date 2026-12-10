@@ -198,7 +198,8 @@ GitHub Actions 会将 `with` 参数注入为 `INPUT_*` 环境变量。布尔值�
 - `version` 必须是具体版本号，不会自动推导 nightly 日期。
 - 更新内容优先使用同渠道的上一个 Tag；找不到同渠道基准时，预发布版本按渠道阶梯回退，依次尝试更低的预发布渠道，再兜底更早的 `nightly`，最后回退正式版（`rc` → `beta` → `alpha` → `nightly` → 正式版，`nightly` → `rc` → `beta` → `alpha` → 正式版），同级取版本最大。正式版没有更早正式版时兜底到更早的 `nightly`。同核心 `nightly` 比同核心 `rc` / `beta` / `alpha` 更新，不能作为它们的基准。
 - `release` 模式支持 `.pkg.tar.zst`、`.exe.zip`、`.tar.gz`、`.AppImage`、`.deb`、`.rpm`、`.apk`、`.ipk`、`.fpk`、`.zip`、`.exe`。
-- 产物目录存在 `SHA256SUMS` 时，正文会追加校验命令。
+- `.fpk` 固定按 fnOS 展示，文件名即使包含 `linux` 段（如 `App-0.1.34-linux-amd64.fpk`）也不会被判成 Linux。
+- 产物目录存在 `SHA256SUMS` 时，正文会按实际存在的平台追加校验命令（Linux 含 fnOS、macOS、Windows）。
 - 需要隐藏部分产物时用 `artifact_exclude`（完整文件名，精确匹配）或 `artifact_exclude_prefix`（文件名前缀），多个值用英文逗号分隔；规则只影响下载表格，不删除文件，全部产物都被排除时 `release` 模式会报错。
 - 没有可识别产物时，`release` 模式失败；`changelog` 模式不需要产物目录。
 

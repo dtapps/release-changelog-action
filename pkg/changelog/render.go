@@ -148,14 +148,37 @@ func writeDownloadTable(body *strings.Builder, result Result) {
 	body.WriteString("\n")
 }
 
+// writeChecksumSection 按实际存在的平台写入校验命令，避免出现没有对应制品的系统。
 func writeChecksumSection(body *strings.Builder, artifacts []Artifact) {
+	var (
+		hasLinux bool
+		hasMacOS bool
+		windows  []string
+	)
+	for _, item := range artifacts {
+		switch item.Platform {
+		case "Linux", "fnOS":
+			// fnOS 基于 Debian，同样使用 sha256sum。
+			hasLinux = true
+		case "macOS":
+			hasMacOS = true
+		case "Windows":
+			windows = append(windows, item.Name)
+		}
+	}
 	body.WriteString("## 校验\n\n附件含 `SHA256SUMS`（`sha256sum` 标准格式，每行「哈希 + 两个空格 + 文件名」）。\n\n")
 	body.WriteString("把 `SHA256SUMS` 和压缩包下载到同一目录，然后按平台执行：\n\n")
-	body.WriteString("- **Linux**：`sha256sum -c SHA256SUMS`\n- **macOS**：`shasum -a 256 -c SHA256SUMS`\n")
-	for _, item := range artifacts {
-		if item.Platform == "Windows" {
-			fmt.Fprintf(body, "- **Windows（PowerShell）**：`Get-FileHash .\\%s -Algorithm SHA256`\n", item.Name)
-		}
+	if hasLinux {
+		body.WriteString("- **Linux**：`sha256sum -c SHA256SUMS`\n")
+	}
+	if hasMacOS {
+		body.WriteString("- **macOS**：`shasum -a 256 -c SHA256SUMS`\n")
+	}
+	for _, name := range windows {
+		fmt.Fprintf(body, "- **Windows（PowerShell）**：`Get-FileHash .\\%s -Algorithm SHA256`\n", name)
+	}
+	if !hasLinux && !hasMacOS && len(windows) == 0 {
+		body.WriteString("- **通用（Linux / Unix）**：`sha256sum -c SHA256SUMS`\n")
 	}
 	body.WriteString("\n")
 }

@@ -247,10 +247,11 @@ App-darwin-arm64.zip
 - `amd64` / `x86_64` 显示为 `x86_64`。
 - `arm64` / `aarch64` 显示为 `ARM64`。
 - `.deb`、`.rpm`、`.apk`、`.ipk`、`.pkg.tar.zst`、`.AppImage` 默认按 Linux 产物展示。
-- `.exe`、`.exe.zip`、`.zip` 默认按 Windows 产物展示；`.fpk` 默认按 fnOS 产物展示。
+- `.exe`、`.exe.zip`、`.zip` 默认按 Windows 产物展示。
+- `.fpk` 固定按 fnOS 产物展示；文件名即使包含 `linux` 段（例如 `App-0.1.34-linux-amd64.fpk`）也不会被判成 Linux。
 - 多组件项目使用 `artifact_layout: triplet`，文件名第一段作为组件名。
 
-如果产物目录存在 `SHA256SUMS`，Release 正文会追加各平台的校验命令。没有可识别产物时，`release` 模式会失败。
+如果产物目录存在 `SHA256SUMS`，Release 正文会按实际存在的平台追加校验命令（Linux、macOS、Windows；fnOS 使用 Linux 的 `sha256sum`）。没有可识别产物时，`release` 模式会失败。
 
 可用 `artifact_exclude` 和 `artifact_exclude_prefix` 把部分制品从下载表格中排除，两者都支持英文逗号分隔多个值，且只影响下载表格，不移动或删除文件：
 

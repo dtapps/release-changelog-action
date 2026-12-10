@@ -247,10 +247,11 @@ Detection rules:
 - `amd64` / `x86_64` is displayed as `x86_64`.
 - `arm64` / `aarch64` is displayed as `ARM64`.
 - `.deb`, `.rpm`, `.apk`, `.ipk`, `.pkg.tar.zst`, and `.AppImage` are displayed as Linux artifacts by default.
-- `.exe`, `.exe.zip`, and `.zip` are displayed as Windows artifacts by default; `.fpk` is displayed as a fnOS artifact.
+- `.exe`, `.exe.zip`, and `.zip` are displayed as Windows artifacts by default.
+- `.fpk` is always displayed as a fnOS artifact; a filename containing a `linux` segment (for example `App-0.1.34-linux-amd64.fpk`) is not treated as Linux.
 - For multi-component projects, use `artifact_layout: triplet`; the first segment of the filename is used as the component name.
 
-If `SHA256SUMS` exists in the artifact directory, verification commands for each platform are appended to the Release body. If no recognizable artifacts are found, `release` mode fails.
+If `SHA256SUMS` exists in the artifact directory, verification commands are appended to the Release body for the platforms actually present (Linux, macOS, Windows; fnOS uses Linux's `sha256sum`). If no recognizable artifacts are found, `release` mode fails.
 
 Use `artifact_exclude` and `artifact_exclude_prefix` to omit artifacts from the download table. Both accept comma-separated values and only affect the table; they never move or delete files:
 
