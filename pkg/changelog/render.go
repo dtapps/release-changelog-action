@@ -140,12 +140,20 @@ func writeDownloadTable(body *strings.Builder, result Result) {
 	}
 	for _, item := range result.Artifacts {
 		if result.ArtifactLayout == "triplet" {
-			fmt.Fprintf(body, "| %s | %s | %s | [%s](%s/%s) | %s | %s |\n", item.Component, item.Platform, item.Arch, item.Name, result.DownloadBase, item.Name, formatSize(item.Size), describeArtifact(item))
+			fmt.Fprintf(body, "| %s | %s | %s | [%s](%s/%s) | %s | %s |\n", item.Component, cell(item.Platform), cell(item.Arch), item.Name, result.DownloadBase, item.Name, formatSize(item.Size), describeArtifact(item))
 		} else {
-			fmt.Fprintf(body, "| %s | %s | [%s](%s/%s) | %s | %s |\n", item.Platform, item.Arch, item.Name, result.DownloadBase, item.Name, formatSize(item.Size), describeArtifact(item))
+			fmt.Fprintf(body, "| %s | %s | [%s](%s/%s) | %s | %s |\n", cell(item.Platform), cell(item.Arch), item.Name, result.DownloadBase, item.Name, formatSize(item.Size), describeArtifact(item))
 		}
 	}
 	body.WriteString("\n")
+}
+
+// cell 在平台或架构无法从文件名识别时显示 -，避免出现空单元格。
+func cell(value string) string {
+	if value == "" {
+		return "-"
+	}
+	return value
 }
 
 // writeChecksumSection 按实际存在的平台写入校验命令，避免出现没有对应制品的系统。

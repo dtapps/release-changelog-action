@@ -56,4 +56,7 @@
 - `.fpk` 固定按 fnOS 展示，文件名即使包含 `linux` 段也不会被判成 Linux。
 - 没有专门文案的平台/扩展名组合使用 `DESC_FALLBACK` 兜底（默认 `{APP} 安装包（{EXT}）`），可用 `DESC_*` 环境变量按组合覆盖，说明列不会为空。
 - `.exe` 文件名带 `-install` / `-installer` 后缀时按 Windows 安装程序展示（`DESC_WINDOWS_INSTALLER`），否则按普通可执行程序展示（`DESC_WINDOWS_EXE`）。
+- `.dmg` 按 macOS 安装镜像展示（`DESC_MACOS_DMG`，默认「macOS 安装镜像（dmg，拖入 Applications）」）。
+- `.msix` / `.msi` / `.nupkg` 按 Windows 展示（`DESC_WINDOWS_MSIX` / `DESC_WINDOWS_MSI` / `DESC_WINDOWS_NUPKG`），`.snap` / `.xbps` 按 Linux 展示（`DESC_LINUX_SNAP` / `DESC_LINUX_XBPS`），`.pkg` 按 macOS 展示（`DESC_MACOS_PKG`）。
+- 归档类 `.tar.gz`、`.tgz`、`.tar.xz`、`.txz`、`.tar.zst`、`.tzst`、`.tar`、`.gz`、`.xz` 没有专门文案时使用 `DESC_FALLBACK`；架构识别覆盖 GoReleaser 的 `386`、`arm`、`armv6`、`armv7`、`ppc64`、`ppc64le`、`s390x`、`riscv64`、`loong64`、`mips*`，无法识别时显示 `-`。
 - 变更内容的渲染规则与 `changelog` 模式完全一致，详见 [changelog-mode.md](changelog-mode.md)。

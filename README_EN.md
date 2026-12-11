@@ -230,9 +230,11 @@ Outputs are written through `GITHUB_OUTPUT`; the deprecated `set-output` command
 
 `release` mode reads files in `artifact_dir`. Supported extensions are:
 
-`.pkg.tar.zst`, `.exe.zip`, `.tar.gz`, `.AppImage`, `.deb`, `.rpm`, `.apk`, `.ipk`, `.fpk`, `.zip`, `.exe`
+Archives: `.tar.gz`, `.tgz`, `.tar.xz`, `.txz`, `.tar.zst`, `.tzst`, `.tar`, `.gz`, `.xz`, `.zip`, `.exe.zip`
 
-Recommended filenames include the application name, platform, and architecture, for example:
+Packages: `.deb`, `.rpm`, `.apk`, `.ipk`, `.pkg.tar.zst`, `.snap`, `.AppImage`, `.xbps`, `.fpk`, `.dmg`, `.pkg`, `.exe`, `.msix`, `.msi`, `.nupkg`
+
+This covers the common GoReleaser (nfpm, snapcraft, chocolatey) and Wake / wails3 formats. Recommended filenames include the application name, platform, and architecture, for example:
 
 ```text
 App-linux-amd64.tar.gz
@@ -242,24 +244,29 @@ App-windows-amd64-install.exe
 App-windows-amd64-installer.exe
 App-windows-amd64.exe
 App-darwin-arm64.zip
+App-darwin-arm64.dmg
 App-arm64.fpk
 FnMusicSync-0.1.34-linux-amd64.fpk
+App-arm64.xbps
+App-windows-amd64.msix
+App-linux-amd64.snap
 ```
 
 Detection rules:
 
 - `linux`, `windows`, and `darwin` are displayed as Linux, Windows, and macOS.
-- `amd64` / `x86_64` is displayed as `x86_64`.
-- `arm64` / `aarch64` is displayed as `ARM64`.
-- `.deb`, `.rpm`, `.apk`, `.ipk`, `.pkg.tar.zst`, and `.AppImage` are displayed as Linux artifacts by default.
-- `.exe`, `.exe.zip`, and `.zip` are displayed as Windows artifacts by default.
+- `amd64` / `x86_64` is displayed as `x86_64`; `arm64` / `aarch64` is displayed as `ARM64`; GoReleaser architecture names such as `386`, `arm`, `armv6`, `armv7`, `ppc64`, `ppc64le`, `s390x`, `riscv64`, `loong64`, and `mips*` are also recognized; an unrecognized architecture is displayed as `-`.
+- `.deb`, `.rpm`, `.apk`, `.ipk`, `.pkg.tar.zst`, `.AppImage`, `.xbps`, and `.snap` are displayed as Linux artifacts by default.
+- `.exe`, `.exe.zip`, `.zip`, `.msix`, `.msi`, and `.nupkg` are displayed as Windows artifacts by default.
+- `.dmg` and `.pkg` are displayed as macOS artifacts by default.
 - An `.exe` filename ending with `-install` / `-installer` is shown as a Windows installer (text "Windows 安装程序（exe，双击安装）", overridable via `DESC_WINDOWS_INSTALLER`).
 - `.fpk` is always displayed as a fnOS artifact; a filename containing a `linux` segment (for example `App-0.1.34-linux-amd64.fpk`) is not treated as Linux.
+- `.dmg` is displayed as a macOS disk image (text "macOS 安装镜像（dmg，拖入 Applications）", overridable via `DESC_MACOS_DMG`).
 - For multi-component projects, use `artifact_layout: triplet`; the first segment of the filename is used as the component name.
 
 If `SHA256SUMS` exists in the artifact directory, verification commands are appended to the Release body for the platforms actually present (Linux, macOS, Windows; fnOS uses Linux's `sha256sum`). If no recognizable artifacts are found, `release` mode fails.
 
-Artifact descriptions can be overridden with `DESC_*` environment variables, such as `DESC_LINUX_DEB`, `DESC_LINUX_TARGZ`, `DESC_WINDOWS_EXE`, `DESC_WINDOWS_ZIP`, `DESC_MACOS_ZIP`, and `DESC_FNOS_FPK`. Templates support the `{APP}` and `{EXT}` placeholders. Platform/extension combinations without dedicated text use `DESC_FALLBACK`, which defaults to `{APP} 安装包（{EXT}）` instead of an empty cell.
+Artifact descriptions can be overridden with `DESC_*` environment variables, such as `DESC_LINUX_DEB`, `DESC_LINUX_TARGZ`, `DESC_LINUX_XBPS`, `DESC_WINDOWS_EXE`, `DESC_WINDOWS_MSIX`, `DESC_WINDOWS_ZIP`, `DESC_MACOS_ZIP`, `DESC_MACOS_DMG`, and `DESC_FNOS_FPK`. Templates support the `{APP}` and `{EXT}` placeholders. Platform/extension combinations without dedicated text use `DESC_FALLBACK`, which defaults to `{APP} 安装包（{EXT}）` instead of an empty cell.
 
 Use `artifact_exclude` and `artifact_exclude_prefix` to omit artifacts from the download table. Both accept comma-separated values and only affect the table; they never move or delete files:
 

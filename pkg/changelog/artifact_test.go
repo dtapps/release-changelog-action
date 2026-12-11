@@ -28,7 +28,26 @@ func TestParseArtifact(t *testing.T) {
 		{"Kai-1.0.0-beta.1-windows-amd64-installer.exe", "Windows", "x86_64", ".exe", "Kai", "installer"},
 		{"Kai-0.2.11-nightly.20261208-windows-amd64-install.exe", "Windows", "x86_64", ".exe", "Kai", "installer"},
 		{"App-darwin-arm64.zip", "macOS", "ARM64", ".zip", "App", ""},
+		{"Kai-1.0.0-beta.1-darwin-arm64.dmg", "macOS", "ARM64", ".dmg", "Kai", ""},
+		{"Kai-1.0.0-beta.1-darwin-amd64.dmg", "macOS", "x86_64", ".dmg", "Kai", ""},
 		{"backend-linux-amd64.pkg.tar.zst", "Linux", "x86_64", ".pkg.tar.zst", "backend", ""},
+		{"App-arm64.xbps", "Linux", "ARM64", ".xbps", "App", ""},
+		{"App-windows-amd64.msix", "Windows", "x86_64", ".msix", "App", ""},
+		{"wake-demo.dmg", "macOS", "", ".dmg", "wake", ""},
+		{"wake-demo.msix", "Windows", "", ".msix", "wake", ""},
+		// GoReleaser / nfpm 常见格式与架构名。
+		{"App-1.2.3-linux-amd64.tar.xz", "Linux", "x86_64", ".tar.xz", "App", ""},
+		{"App-1.2.3-linux-amd64.tgz", "Linux", "x86_64", ".tgz", "App", ""},
+		{"App-1.2.3-linux-amd64.tzst", "Linux", "x86_64", ".tzst", "App", ""},
+		{"App-1.2.3-linux-386.tar.gz", "Linux", "x86", ".tar.gz", "App", ""},
+		{"App-1.2.3-linux-armv7.tar.gz", "Linux", "ARMv7", ".tar.gz", "App", ""},
+		{"App-1.2.3-linux-ppc64le.rpm", "Linux", "PPC64LE", ".rpm", "App", ""},
+		{"App-1.2.3-linux-riscv64.deb", "Linux", "RISCV64", ".deb", "App", ""},
+		{"App-1.2.3-linux-amd64.snap", "Linux", "x86_64", ".snap", "App", ""},
+		{"App-1.2.3-windows-amd64.msi", "Windows", "x86_64", ".msi", "App", ""},
+		{"App-1.2.3-windows-amd64.nupkg", "Windows", "x86_64", ".nupkg", "App", ""},
+		{"App-1.2.3-darwin-arm64.pkg", "macOS", "ARM64", ".pkg", "App", ""},
+		{"App-1.2.3-darwin-amd64.tar.zst", "macOS", "x86_64", ".tar.zst", "App", ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			item := Artifact{Name: tc.name}
@@ -129,6 +148,7 @@ func TestListArtifactsTripletSortsByComponent(t *testing.T) {
 func TestDescribeArtifact(t *testing.T) {
 	for _, tc := range []struct{ name, want string }{
 		{"App-darwin-arm64.zip", "macOS 应用包（zip，解压得到 App.app）"},
+		{"Kai-1.0.0-beta.1-darwin-arm64.dmg", "macOS 安装镜像（dmg，拖入 Applications）"},
 		{"App_amd64.deb", "Debian/Ubuntu 安装包（dpkg -i）"},
 		{"App-arm64.fpk", "飞牛 fnOS 应用包（应用中心 → 手动安装）"},
 		{"FnMusicSync-0.1.34-linux-amd64.fpk", "飞牛 fnOS 应用包（应用中心 → 手动安装）"},
@@ -137,6 +157,14 @@ func TestDescribeArtifact(t *testing.T) {
 		{"App-windows-amd64.exe", "Windows 可执行程序（exe，下载后直接运行）"},
 		{"App-linux-amd64.tar.gz", "Linux 通用包（tar.gz，解压即用）"},
 		{"App-linux-amd64.zip", "App 安装包（.zip）"},
+		{"wake-demo.dmg", "macOS 安装镜像（dmg，拖入 Applications）"},
+		{"App-arm64.xbps", "Void Linux 安装包（xbps-install）"},
+		{"App-windows-amd64.msix", "Windows 应用包（msix，双击安装）"},
+		{"App-1.2.3-windows-amd64.msi", "Windows 安装程序（msi，双击安装）"},
+		{"App-1.2.3-windows-amd64.nupkg", "Chocolatey 安装包（choco install）"},
+		{"App-1.2.3-linux-amd64.snap", "Snap 安装包（snap install --dangerous）"},
+		{"App-1.2.3-darwin-arm64.pkg", "macOS 安装包（pkg，双击安装）"},
+		{"App-1.2.3-linux-amd64.tgz", "App 安装包（.tgz）"},
 	} {
 		item := Artifact{Name: tc.name}
 		parseArtifact(&item)

@@ -95,9 +95,46 @@ func listArtifacts(dir, layout string, filter ArtifactFilter) ([]Artifact, error
 	return artifacts, nil
 }
 
+// artifactExts 是 release 模式识别的扩展名，覆盖 GoReleaser / nfpm / Wake 的产物。
+// 长后缀在前，保证 .pkg.tar.zst、.tar.gz、.exe.zip 这类组合后缀优先匹配。
+var artifactExts = []string{
+	".pkg.tar.zst", ".exe.zip",
+	".tar.gz", ".tar.xz", ".tar.zst", ".tgz", ".txz", ".tzst", ".tar",
+	".AppImage", ".dmg", ".pkg",
+	".deb", ".rpm", ".apk", ".ipk", ".fpk", ".xbps", ".snap",
+	".msix", ".msi", ".nupkg",
+	".zip", ".gz", ".xz", ".exe",
+}
+
+// archAliases 覆盖 GoReleaser / nfpm 的架构名，命中才展示，避免把版本号当成架构。
+var archAliases = map[string]string{
+	"amd64":     "x86_64",
+	"x86_64":    "x86_64",
+	"x64":       "x86_64",
+	"arm64":     "ARM64",
+	"aarch64":   "ARM64",
+	"386":       "x86",
+	"i386":      "x86",
+	"i686":      "x86",
+	"arm":       "ARM",
+	"armv6":     "ARMv6",
+	"armv7":     "ARMv7",
+	"armv7l":    "ARMv7",
+	"ppc64":     "PPC64",
+	"ppc64le":   "PPC64LE",
+	"s390x":     "s390x",
+	"riscv64":   "RISCV64",
+	"loong64":   "Loong64",
+	"mips":      "MIPS",
+	"mipsle":    "MIPSLE",
+	"mips64":    "MIPS64",
+	"mips64le":  "MIPS64LE",
+	"universal": "Universal",
+}
+
 func parseArtifact(item *Artifact) bool {
 	name := item.Name
-	for _, ext := range []string{".pkg.tar.zst", ".exe.zip", ".tar.gz", ".AppImage", ".deb", ".rpm", ".apk", ".ipk", ".fpk", ".zip", ".exe"} {
+	for _, ext := range artifactExts {
 		if strings.HasSuffix(name, ext) {
 			item.Ext = ext
 			break
@@ -126,7 +163,7 @@ func parseArtifact(item *Artifact) bool {
 	if len(parts) < 2 {
 		return false
 	}
-	item.Arch = parts[len(parts)-1]
+	item.Arch = archAliases[strings.ToLower(parts[len(parts)-1])]
 	item.Platform = ""
 	// fpk 是飞牛 fnOS 专属包格式，文件名即使带 linux 段也按 fnOS 展示。
 	if item.Ext == ".fpk" {
@@ -136,24 +173,27 @@ func parseArtifact(item *Artifact) bool {
 		item.Platform = platformName(parts[len(parts)-2])
 	}
 	if item.Platform == "" {
-		switch item.Ext {
-		case ".deb", ".rpm", ".apk", ".ipk", ".pkg.tar.zst", ".AppImage":
-			item.Platform = "Linux"
-		case ".fpk":
-			item.Platform = "fnOS"
-		case ".exe", ".exe.zip", ".zip":
-			item.Platform = "Windows"
-		default:
+		item.Platform = platformOfExt(item.Ext)
+		if item.Platform == "" {
 			item.Platform = parts[len(parts)-2]
 		}
 	}
-	switch item.Arch {
-	case "amd64", "x86_64":
-		item.Arch = "x86_64"
-	case "arm64", "aarch64":
-		item.Arch = "ARM64"
-	}
 	return true
+}
+
+// platformOfExt 在文件名没有平台段时按扩展名给出默认平台。
+func platformOfExt(ext string) string {
+	switch ext {
+	case ".deb", ".rpm", ".apk", ".ipk", ".pkg.tar.zst", ".AppImage", ".xbps", ".snap":
+		return "Linux"
+	case ".fpk":
+		return "fnOS"
+	case ".exe", ".exe.zip", ".zip", ".msix", ".msi", ".nupkg":
+		return "Windows"
+	case ".dmg", ".pkg":
+		return "macOS"
+	}
+	return ""
 }
 
 func platformName(value string) string {
@@ -208,33 +248,47 @@ func describeArtifact(item Artifact) string {
 	defaults := map[string]string{
 		"macOS::.zip":            "DESC_MACOS_ZIP",
 		"macOS::.tar.gz":         "DESC_MACOS_TARGZ",
+		"macOS::.dmg":            "DESC_MACOS_DMG",
+		"macOS::.pkg":            "DESC_MACOS_PKG",
 		"Linux::.AppImage":       "DESC_LINUX_APPIMAGE",
 		"Linux::.deb":            "DESC_LINUX_DEB",
 		"Linux::.rpm":            "DESC_LINUX_RPM",
 		"Linux::.apk":            "DESC_LINUX_APK",
 		"Linux::.ipk":            "DESC_LINUX_IPK",
+		"Linux::.snap":           "DESC_LINUX_SNAP",
 		"Linux::.pkg.tar.zst":    "DESC_LINUX_PKG_TAR_ZST",
+		"Linux::.xbps":           "DESC_LINUX_XBPS",
 		"Linux::.tar.gz":         "DESC_LINUX_TARGZ",
 		"Windows:installer:.exe": "DESC_WINDOWS_INSTALLER",
 		"Windows::.exe":          "DESC_WINDOWS_EXE",
 		"Windows::.exe.zip":      "DESC_WINDOWS_EXE_ZIP",
 		"Windows::.zip":          "DESC_WINDOWS_ZIP",
+		"Windows::.msix":         "DESC_WINDOWS_MSIX",
+		"Windows::.msi":          "DESC_WINDOWS_MSI",
+		"Windows::.nupkg":        "DESC_WINDOWS_NUPKG",
 		"fnOS::.fpk":             "DESC_FNOS_FPK",
 	}
 	fallbacks := map[string]string{
 		"DESC_MACOS_ZIP":         "macOS 应用包（zip，解压得到 {APP}.app）",
 		"DESC_MACOS_TARGZ":       "macOS 通用包（tar.gz，解压即用）",
+		"DESC_MACOS_DMG":         "macOS 安装镜像（dmg，拖入 Applications）",
+		"DESC_MACOS_PKG":         "macOS 安装包（pkg，双击安装）",
 		"DESC_LINUX_APPIMAGE":    "AppImage 便携版（chmod +x 后直接运行）",
 		"DESC_LINUX_DEB":         "Debian/Ubuntu 安装包（dpkg -i）",
 		"DESC_LINUX_RPM":         "Fedora/RHEL 安装包（rpm -i）",
 		"DESC_LINUX_APK":         "Alpine Linux 安装包（apk add）",
 		"DESC_LINUX_IPK":         "OpenWrt 安装包（opkg install）",
+		"DESC_LINUX_SNAP":        "Snap 安装包（snap install --dangerous）",
 		"DESC_LINUX_PKG_TAR_ZST": "Arch Linux 安装包（pacman -U）",
+		"DESC_LINUX_XBPS":        "Void Linux 安装包（xbps-install）",
 		"DESC_LINUX_TARGZ":       "Linux 通用包（tar.gz，解压即用）",
 		"DESC_WINDOWS_INSTALLER": "Windows 安装程序（exe，双击安装）",
 		"DESC_WINDOWS_EXE":       "Windows 可执行程序（exe，下载后直接运行）",
 		"DESC_WINDOWS_EXE_ZIP":   "Windows 可执行程序包（zip，解压运行 .exe）",
 		"DESC_WINDOWS_ZIP":       "Windows 免安装包（zip，解压运行）",
+		"DESC_WINDOWS_MSIX":      "Windows 应用包（msix，双击安装）",
+		"DESC_WINDOWS_MSI":       "Windows 安装程序（msi，双击安装）",
+		"DESC_WINDOWS_NUPKG":     "Chocolatey 安装包（choco install）",
 		"DESC_FNOS_FPK":          "飞牛 fnOS 应用包（应用中心 → 手动安装）",
 		"DESC_FALLBACK":          "{APP} 安装包（{EXT}）",
 	}
