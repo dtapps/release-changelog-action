@@ -25,6 +25,8 @@ func TestParseArtifact(t *testing.T) {
 		{"App-arm64.fpk", "fnOS", "ARM64", ".fpk", "App", ""},
 		{"FnMusicSync-0.1.34-linux-amd64.fpk", "fnOS", "x86_64", ".fpk", "FnMusicSync", ""},
 		{"App-windows-amd64-install.exe", "Windows", "x86_64", ".exe", "App", "installer"},
+		{"Kai-1.0.0-beta.1-windows-amd64-installer.exe", "Windows", "x86_64", ".exe", "Kai", "installer"},
+		{"Kai-0.2.11-nightly.20261208-windows-amd64-install.exe", "Windows", "x86_64", ".exe", "Kai", "installer"},
 		{"App-darwin-arm64.zip", "macOS", "ARM64", ".zip", "App", ""},
 		{"backend-linux-amd64.pkg.tar.zst", "Linux", "x86_64", ".pkg.tar.zst", "backend", ""},
 	} {
@@ -130,7 +132,11 @@ func TestDescribeArtifact(t *testing.T) {
 		{"App_amd64.deb", "Debian/Ubuntu 安装包（dpkg -i）"},
 		{"App-arm64.fpk", "飞牛 fnOS 应用包（应用中心 → 手动安装）"},
 		{"FnMusicSync-0.1.34-linux-amd64.fpk", "飞牛 fnOS 应用包（应用中心 → 手动安装）"},
+		{"App-windows-amd64-install.exe", "Windows 安装程序（exe，双击安装）"},
+		{"Kai-1.0.0-beta.1-windows-amd64-installer.exe", "Windows 安装程序（exe，双击安装）"},
+		{"App-windows-amd64.exe", "Windows 可执行程序（exe，下载后直接运行）"},
 		{"App-linux-amd64.tar.gz", "Linux 通用包（tar.gz，解压即用）"},
+		{"App-linux-amd64.zip", "App 安装包（.zip）"},
 	} {
 		item := Artifact{Name: tc.name}
 		parseArtifact(&item)

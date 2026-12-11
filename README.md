@@ -238,7 +238,12 @@ discussions:
 App-linux-amd64.tar.gz
 App-linux-arm64.tar.gz
 App-windows-amd64.exe.zip
+App-windows-amd64-install.exe
+App-windows-amd64-installer.exe
+App-windows-amd64.exe
 App-darwin-arm64.zip
+App-arm64.fpk
+FnMusicSync-0.1.34-linux-amd64.fpk
 ```
 
 识别规则：
@@ -248,10 +253,13 @@ App-darwin-arm64.zip
 - `arm64` / `aarch64` 显示为 `ARM64`。
 - `.deb`、`.rpm`、`.apk`、`.ipk`、`.pkg.tar.zst`、`.AppImage` 默认按 Linux 产物展示。
 - `.exe`、`.exe.zip`、`.zip` 默认按 Windows 产物展示。
+- `.exe` 文件名带 `-install` / `-installer` 后缀时按 Windows 安装程序展示（文案「Windows 安装程序（exe，双击安装）」，可用 `DESC_WINDOWS_INSTALLER` 覆盖）。
 - `.fpk` 固定按 fnOS 产物展示；文件名即使包含 `linux` 段（例如 `App-0.1.34-linux-amd64.fpk`）也不会被判成 Linux。
 - 多组件项目使用 `artifact_layout: triplet`，文件名第一段作为组件名。
 
 如果产物目录存在 `SHA256SUMS`，Release 正文会按实际存在的平台追加校验命令（Linux、macOS、Windows；fnOS 使用 Linux 的 `sha256sum`）。没有可识别产物时，`release` 模式会失败。
+
+可通过 `DESC_*` 环境变量覆盖制品说明，例如 `DESC_LINUX_DEB`、`DESC_LINUX_TARGZ`、`DESC_WINDOWS_EXE`、`DESC_WINDOWS_ZIP`、`DESC_MACOS_ZIP`、`DESC_FNOS_FPK`。模板支持 `{APP}` 和 `{EXT}` 占位符。没有专门文案的平台/扩展名组合使用 `DESC_FALLBACK`，默认是 `{APP} 安装包（{EXT}）`，不会显示为空白。
 
 可用 `artifact_exclude` 和 `artifact_exclude_prefix` 把部分制品从下载表格中排除，两者都支持英文逗号分隔多个值，且只影响下载表格，不移动或删除文件：
 

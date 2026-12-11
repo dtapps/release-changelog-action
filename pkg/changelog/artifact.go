@@ -107,9 +107,15 @@ func parseArtifact(item *Artifact) bool {
 		return false
 	}
 	stem := strings.TrimSuffix(name, item.Ext)
-	if strings.HasSuffix(stem, "-install") && item.Ext == ".exe" {
-		item.Kind = "installer"
-		stem = strings.TrimSuffix(stem, "-install")
+	// -install / -installer 后缀都按 Windows 安装程序处理。
+	if item.Ext == ".exe" {
+		for _, suffix := range []string{"-installer", "-install"} {
+			if strings.HasSuffix(stem, suffix) {
+				item.Kind = "installer"
+				stem = strings.TrimSuffix(stem, suffix)
+				break
+			}
+		}
 	}
 	normalized := strings.ReplaceAll(strings.ReplaceAll(stem, "_", "-"), "x86-64", "amd64")
 	parts := strings.Split(normalized, "-")
@@ -210,6 +216,7 @@ func describeArtifact(item Artifact) string {
 		"Linux::.pkg.tar.zst":    "DESC_LINUX_PKG_TAR_ZST",
 		"Linux::.tar.gz":         "DESC_LINUX_TARGZ",
 		"Windows:installer:.exe": "DESC_WINDOWS_INSTALLER",
+		"Windows::.exe":          "DESC_WINDOWS_EXE",
 		"Windows::.exe.zip":      "DESC_WINDOWS_EXE_ZIP",
 		"Windows::.zip":          "DESC_WINDOWS_ZIP",
 		"fnOS::.fpk":             "DESC_FNOS_FPK",
@@ -225,9 +232,11 @@ func describeArtifact(item Artifact) string {
 		"DESC_LINUX_PKG_TAR_ZST": "Arch Linux 安装包（pacman -U）",
 		"DESC_LINUX_TARGZ":       "Linux 通用包（tar.gz，解压即用）",
 		"DESC_WINDOWS_INSTALLER": "Windows 安装程序（exe，双击安装）",
+		"DESC_WINDOWS_EXE":       "Windows 可执行程序（exe，下载后直接运行）",
 		"DESC_WINDOWS_EXE_ZIP":   "Windows 可执行程序包（zip，解压运行 .exe）",
 		"DESC_WINDOWS_ZIP":       "Windows 免安装包（zip，解压运行）",
 		"DESC_FNOS_FPK":          "飞牛 fnOS 应用包（应用中心 → 手动安装）",
+		"DESC_FALLBACK":          "{APP} 安装包（{EXT}）",
 	}
 	envKey, ok := defaults[key]
 	if !ok {
