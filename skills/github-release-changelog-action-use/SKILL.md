@@ -133,62 +133,14 @@ GitHub Actions 会将 `with` 参数注入为 `INPUT_*` 环境变量。布尔值�
 
 ## 配置示例
 
-### 生成更新内容
+完整的工作流示例按模式放在 [examples/](examples/) 目录，各覆盖以下内容：
 
-```yaml
-- name: 生成更新内容
-  id: changelog
-  uses: dtapps/release-changelog-action@main
-  with:
-    mode: changelog
-    version: ${{ github.ref_name }}
-    fetch_tags: false
-
-- name: 读取更新内容
-  env:
-    BODY_FILE: ${{ steps.changelog.outputs.body_file }}
-    PREVIOUS_TAG: ${{ steps.changelog.outputs.previous_tag }}
-    COMMIT_COUNT: ${{ steps.changelog.outputs.commit_count }}
-  run: |
-    printf 'previous_tag=%s\n' "$PREVIOUS_TAG"
-    printf 'commit_count=%s\n' "$COMMIT_COUNT"
-    cat "$BODY_FILE"
-```
-
-### 生成 Release 正文
-
-```yaml
-- name: 生成 Release 正文
-  id: release
-  uses: dtapps/release-changelog-action@main
-  with:
-    mode: release
-    version: ${{ github.ref_name }}
-    artifact_dir: dist
-    artifact_layout: single
-    changelog_limit: 50
-    fetch_tags: false
-
-- name: 上传正文附件
-  uses: actions/upload-artifact@v4
-  with:
-    name: release-body
-    path: ${{ steps.release.outputs.body_file }}
-```
-
-### 多组件产物
-
-```yaml
-- name: 生成多组件 Release 正文
-  uses: dtapps/release-changelog-action@main
-  with:
-    mode: release
-    version: v1.2.3
-    artifact_dir: dist
-    artifact_layout: triplet
-```
-
-文件名第一段作为组件名，例如 `backend-linux-amd64.tar.gz`、`frontend-windows-amd64.exe.zip`。
+| 模式          | 示例文件                                                     | 覆盖内容                                                                 |
+|---------------|--------------------------------------------------------------|--------------------------------------------------------------------------|
+| `changelog`   | [examples/changelog-mode.md](examples/changelog-mode.md)     | 基本用法、输出到固定文件、自定义首次发布文案、配置文件配合               |
+| `release`     | [examples/release-mode.md](examples/release-mode.md)         | 生成并发布 Release、多组件产物（`triplet`）、`artifact_exclude` 排除制品 |
+| `issue`       | [examples/issue-mode.md](examples/issue-mode.md)             | 基本用法、创建发布公告 Issue、按标题幂等更新                             |
+| `discussions` | [examples/discussions-mode.md](examples/discussions-mode.md) | 基本用法、GraphQL 发布到 Discussions                                     |
 
 ## 版本与产物规则
 
