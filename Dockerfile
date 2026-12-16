@@ -6,6 +6,6 @@ COPY . .
 RUN CGO_ENABLED=0 GOOS=linux go build -ldflags="-s -w" -o /release-changelog-action .
 
 # 第二阶段：极简运行镜像
-FROM ghcr.io/dtapps/alpine:3.25.0
+FROM ghcr.io/dtapps/alpine:3.25.1
 COPY --from=builder /release-changelog-action /release-changelog-action
 ENTRYPOINT ["/release-changelog-action"]
