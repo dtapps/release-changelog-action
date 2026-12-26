@@ -19,6 +19,8 @@ YAML_TARGETS=(
   "release-changelog.example.yml"
   "release-changelog.issue.example.yml"
   "release-changelog.release.example.yml"
+  "Taskfile.check.yml"
+  "Taskfile.yml"
 )
 YAML_EXCLUDES=()
 
