@@ -102,7 +102,7 @@ func TestRenderChangelogSortsGroupsAndLimitsPerGroup(t *testing.T) {
 		{SHA: "4", Short: "4444444", Subject: "feat(ui): b", Author: "d"},
 		{SHA: "5", Short: "5555555", Subject: "普通提交", Author: "e"},
 	}
-	body, err := renderChangelog(commits, "v1.0.0", "https://github.com/dtapps/app", "", 1)
+	body, err := renderChangelog(commits, "v1.0.0", "v1.0.1", "https://github.com/dtapps/app", "", 1)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -115,7 +115,39 @@ func TestRenderChangelogSortsGroupsAndLimitsPerGroup(t *testing.T) {
 		}
 		last = index
 	}
-	if strings.Contains(body, "ui:** b") || !strings.Contains(body, "https://github.com/dtapps/app/commits/v1.0.0..HEAD") {
+	if strings.Contains(body, "ui:** b") || !strings.Contains(body, "，完整记录见 [提交历史](https://github.com/dtapps/app/compare/v1.0.0...v1.0.1)。") {
+		t.Fatalf("body = %q", body)
+	}
+	if strings.Contains(body, "/commits/") {
+		t.Fatalf("不应生成 /commits/ 范围链接: %q", body)
+	}
+}
+
+func TestRenderChangelogCompareLinkFallsBackToHEAD(t *testing.T) {
+	commits := []Commit{
+		{SHA: "1", Short: "1111111", Subject: "feat: a", Author: "a"},
+		{SHA: "2", Short: "2222222", Subject: "feat: b", Author: "b"},
+	}
+	body, err := renderChangelog(commits, "v1.0.0", "", "https://github.com/dtapps/app", "", 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(body, "[提交历史](https://github.com/dtapps/app/compare/v1.0.0...HEAD)") {
+		t.Fatalf("body = %q", body)
+	}
+}
+
+func TestBuildChangelogUsesCurrentTagInCompareLink(t *testing.T) {
+	repo := &fakeRepository{
+		tags:    []string{"v1.0.0"},
+		commits: []Commit{{SHA: "1", Short: "1111111", Subject: "feat: a", Author: "a"}, {SHA: "2", Short: "2222222", Subject: "feat: b", Author: "b"}},
+	}
+	version, _ := ParseVersion("v1.1.0-rc.2")
+	body, _, _, err := buildChangelog(repo, version, "https://github.com/dtapps/app", "", 1, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(body, "[提交历史](https://github.com/dtapps/app/compare/v1.0.0...v1.1.0-rc.2)") {
 		t.Fatalf("body = %q", body)
 	}
 }
@@ -129,7 +161,7 @@ func TestRenderChangelogFormatMatchesAngularPreset(t *testing.T) {
 		{SHA: "e5", Short: "e5e5e5e", Subject: "feat!: 重构配置格式", Author: "钱七", Body: "BREAKING CHANGE: 配置文件改为 TOML\n多行说明"},
 		{SHA: "f6", Short: "f6f6f6f", Subject: "chore: 更新依赖", Author: "孙八"},
 	}
-	body, err := renderChangelog(commits, "v1.0.0", "https://github.com/o/r", "https://github.com/o/r/commit", 50)
+	body, err := renderChangelog(commits, "v1.0.0", "v1.0.1", "https://github.com/o/r", "https://github.com/o/r/commit", 50)
 	if err != nil {
 		t.Fatal(err)
 	}

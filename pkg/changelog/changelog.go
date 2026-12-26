@@ -105,7 +105,7 @@ func buildChangelog(repo Repository, version Version, repoURL, commitURL string,
 	if len(commits) == 0 {
 		return fmt.Sprintf("与上一个版本（%s）相比没有新提交。", base), base, 0, nil
 	}
-	body, err := renderChangelog(commits, base, repoURL, commitURL, limit)
+	body, err := renderChangelog(commits, base, version.Tag, repoURL, commitURL, limit)
 	return body, base, len(commits), err
 }
 
@@ -118,7 +118,7 @@ func firstReleaseBody(firstRelease string) string {
 	return "首次发布"
 }
 
-func renderChangelog(commits []Commit, base, repoURL, commitURL string, limit int) (string, error) {
+func renderChangelog(commits []Commit, base, currentTag, repoURL, commitURL string, limit int) (string, error) {
 	entries := make([]changelogEntry, 0, len(commits))
 	notes := make([]breakingNote, 0)
 	for _, item := range commits {
@@ -174,9 +174,15 @@ func renderChangelog(commits []Commit, base, repoURL, commitURL string, limit in
 		}
 	}
 	if omitted > 0 {
+		target := currentTag
+		if target == "" {
+			target = "HEAD"
+		}
 		fmt.Fprintf(&body, "\n> 另有 %d 条提交未列出", omitted)
 		if repoURL != "" {
-			fmt.Fprintf(&body, "，完整记录见 [提交历史](%s/commits/%s..HEAD)", repoURL, base)
+			// GitHub 的比较页面路径为 /compare/<base>...<target>，三点表示与 merge-base 比较，
+			// 固定对比「基准 Tag..当前版本 Tag」，避免 HEAD 前进后与本次发布范围不一致。
+			fmt.Fprintf(&body, "，完整记录见 [提交历史](%s/compare/%s...%s)", repoURL, base, target)
 		}
 		body.WriteString("。\n")
 	}

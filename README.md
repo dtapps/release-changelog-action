@@ -227,7 +227,7 @@ discussions:
 - `#123` 会被识别为 issue 链接（`/issues/123`），`PR-URL: #123` 会被识别为 PR 链接（`/pull/123`），PR 引用排在 issue 引用前面；识别范围包括提交标题和正文。
 - 提交 footer 中的 `BREAKING CHANGE: 说明` 会汇总到末尾的 `### BREAKING CHANGES` 分组（不识别 `BREAKING-CHANGE`）。
 - 分组按名称排序（ASCII 大小写不敏感），组内先无 scope 提交、再按 scope 和描述排序。
-- 每个分组默认最多展示 50 条（`changelog_limit`），超出数量会在正文末尾汇总；`0` 表示不展示具体条目。
+- 每个分组默认最多展示 50 条（`changelog_limit`），超出数量会在正文末尾汇总，并附上 GitHub compare 链接（`{repo_url}/compare/{基准Tag}...{当前版本Tag}`，当前版本为空时回退 `HEAD`）；`0` 表示不展示具体条目。
 
 ## Release 产物
 

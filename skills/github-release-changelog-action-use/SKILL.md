@@ -134,7 +134,7 @@ GitHub Actions 会将 `with` 参数注入为 `INPUT_*` 环境变量。布尔值�
 
 ## 变更内容格式
 
-`changelog` / `release` / `issue` / `discussions` 共用同一套变更内容渲染：按 Conventional Commits 类型分组，每条记录为 `- [[`短SHA`](提交链接)] **- scope:** 描述 (作者)`，并自动链接 `#123` / `PR-URL: #123` 引用、汇总 `BREAKING CHANGE` 说明。
+`changelog` / `release` / `issue` / `discussions` 共用同一套变更内容渲染：按 Conventional Commits 类型分组，每条记录为 `- [[`短SHA`](提交链接)] **- scope:** 描述 (作者)`，并自动链接 `#123` / `PR-URL: #123` 引用、汇总 `BREAKING CHANGE` 说明；超出分组上限的提交在末尾汇总，并附上 GitHub compare 链接（`<repo_url>/compare/<基准Tag>...<当前版本Tag>`，当前版本为空时回退 `HEAD`）。
 
 格式细节与渲染示例见 [references/changelog-mode.md](references/changelog-mode.md)（changelog 模式）、[references/release-mode.md](references/release-mode.md)（release 模式完整正文结构）和 [references/issue-mode.md](references/issue-mode.md)（issue / discussions 模式正文结构）。
 

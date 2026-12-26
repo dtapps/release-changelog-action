@@ -227,7 +227,7 @@ Outputs are written through `GITHUB_OUTPUT`; the deprecated `set-output` command
 - `#123` is recognized as an issue link (`/issues/123`), and `PR-URL: #123` as a pull request link (`/pull/123`); PR references are listed before issue references; detection covers both commit titles and bodies.
 - `BREAKING CHANGE: description` in commit footers is collected into a final `### BREAKING CHANGES` section (`BREAKING-CHANGE` is not recognized).
 - Groups are sorted by name (ASCII case-insensitive); within a group, commits without a scope come first, followed by sorting by scope and description.
-- Each group shows at most 50 entries by default (`changelog_limit`); excess entries are summarized at the end of the body; `0` hides individual entries.
+- Each group shows at most 50 entries by default (`changelog_limit`); excess entries are summarized at the end of the body along with a GitHub compare link (`{repo_url}/compare/{base_tag}...{current_tag}`, falling back to `HEAD` when the current tag is empty); `0` hides individual entries.
 
 ## Release artifacts
 
