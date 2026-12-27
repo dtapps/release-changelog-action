@@ -41,6 +41,7 @@ type settings struct {
 	artifactLayout        string
 	artifactExclude       []string
 	artifactExcludePrefix []string
+	downloadIcons         []string
 	changelogLimit        int
 	fetchTags             bool
 	fetchHistory          bool
@@ -129,6 +130,7 @@ func (cfg settings) options() changelog.Options {
 		ArtifactLayout:        cfg.artifactLayout,
 		ArtifactExclude:       cfg.artifactExclude,
 		ArtifactExcludePrefix: cfg.artifactExcludePrefix,
+		DownloadIcons:         cfg.downloadIcons,
 		ChangelogLimit:        cfg.changelogLimit,
 		FirstRelease:          cfg.firstRelease,
 		BuildTime:             cfg.buildTime,
@@ -154,6 +156,7 @@ func printSettings(w io.Writer, cfg settings, version changelog.Version) {
 	_, _ = fmt.Fprintf(w, "  artifact_layout=%s（制品布局）\n", cfg.artifactLayout)
 	_, _ = fmt.Fprintf(w, "  artifact_exclude=%s（精确排除的制品文件名）\n", strings.Join(cfg.artifactExclude, ","))
 	_, _ = fmt.Fprintf(w, "  artifact_exclude_prefix=%s（按前缀排除的制品文件名）\n", strings.Join(cfg.artifactExcludePrefix, ","))
+	_, _ = fmt.Fprintf(w, "  download_icons=%s（启用的下载表格图标）\n", strings.Join(cfg.downloadIcons, ","))
 	_, _ = fmt.Fprintf(w, "  changelog_limit=%d（变更日志条数上限）\n", cfg.changelogLimit)
 	_, _ = fmt.Fprintf(w, "  fetch_tags=%t（是否拉取 Tag）\n", cfg.fetchTags)
 	_, _ = fmt.Fprintf(w, "  fetch_history=%t（是否补全历史）\n", cfg.fetchHistory)
@@ -232,6 +235,9 @@ func readSettings() (settings, changelog.Version, error) {
 	if value := strings.TrimSpace(os.Getenv("INPUT_ARTIFACT_EXCLUDE_PREFIX")); value != "" {
 		cfg.artifactExcludePrefix = splitList(value)
 	}
+	if value := strings.TrimSpace(os.Getenv("INPUT_DOWNLOAD_ICONS")); value != "" {
+		cfg.downloadIcons = splitList(value)
+	}
 	// 未配置或配置为空时回退到默认排除规则。
 	if len(cfg.artifactExclude) == 0 {
 		cfg.artifactExclude = defaultArtifactExclude
@@ -253,6 +259,11 @@ func readSettings() (settings, changelog.Version, error) {
 	}
 	if value := strings.TrimSpace(os.Getenv("INPUT_FIRST_RELEASE")); value != "" {
 		cfg.firstRelease = value
+	}
+	if icons, err := changelog.ValidateDownloadIcons(cfg.downloadIcons); err != nil {
+		errs = append(errs, err.Error())
+	} else {
+		cfg.downloadIcons = icons
 	}
 	if cfg.artifactLayout != "single" && cfg.artifactLayout != "triplet" {
 		errs = append(errs, fmt.Sprintf("INPUT_ARTIFACT_LAYOUT 必须是 single / triplet，当前值: %q", cfg.artifactLayout))

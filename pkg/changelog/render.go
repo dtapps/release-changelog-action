@@ -20,6 +20,14 @@ func BuildRelease(repo Repository, version Version, options Options) (Result, er
 	if err != nil {
 		return result, err
 	}
+	icons, err := ValidateDownloadIcons(options.DownloadIcons)
+	if err != nil {
+		return result, err
+	}
+	result.DownloadIcons = icons
+	if len(icons) > 0 {
+		result.Checksums = parseChecksums(options.ArtifactDir + "/SHA256SUMS")
+	}
 	result.Artifacts, err = listArtifacts(options.ArtifactDir, options.ArtifactLayout, ArtifactFilter{
 		Exclude:       options.ArtifactExclude,
 		ExcludePrefix: options.ArtifactExcludePrefix,
@@ -128,22 +136,109 @@ func writeReleaseInfoTable(body *strings.Builder, result Result) {
 	fmt.Fprintf(body, "| 构建时间 | %s |\n\n", result.BuildTime)
 }
 
+// downloadIcon 描述下载表格中的一个可选图标列；新增图标只需在此注册表登记。
+type downloadIcon struct {
+	Header string
+	Render func(item Artifact, checksums map[string]string) string
+}
+
+var downloadIconRegistry = map[string]downloadIcon{
+	"virustotal": {
+		Header: "VirusTotal",
+		Render: func(item Artifact, checksums map[string]string) string {
+			sum := checksums[item.Name]
+			if sum == "" {
+				return ""
+			}
+			return fmt.Sprintf("[![VirusTotal](https://badges.cssnr.com/vt/id/sha256:%s?style=flat-square&icon=virustotal&label=)](https://www.virustotal.com/gui/file/%s)", sum, sum)
+		},
+	},
+}
+
+// ValidateDownloadIcons 校验 download_icons 中的图标名，并去重保序返回。
+func ValidateDownloadIcons(names []string) ([]string, error) {
+	seen := make(map[string]bool, len(names))
+	enabled := make([]string, 0, len(names))
+	for _, name := range names {
+		if _, ok := downloadIconRegistry[name]; !ok {
+			return nil, fmt.Errorf("download_icons 不支持图标 %q，可选值: virustotal", name)
+		}
+		if !seen[name] {
+			seen[name] = true
+			enabled = append(enabled, name)
+		}
+	}
+	return enabled, nil
+}
+
+// parseChecksums 从 sha256sum 格式的 SHA256SUMS 中提取「文件名 -> SHA-256」映射。
+// 文件不存在或格式无法识别时返回空映射，不影响正文生成。
+func parseChecksums(path string) map[string]string {
+	result := make(map[string]string)
+	data, err := os.ReadFile(path) // #nosec G304 -- 路径由 Action 的 artifact_dir 拼接，读取校验和文件是预期行为。
+	if err != nil {
+		return result
+	}
+	for line := range strings.SplitSeq(string(data), "\n") {
+		fields := strings.Fields(line)
+		if len(fields) < 2 {
+			continue
+		}
+		sum := strings.ToLower(fields[0])
+		if len(sum) != 64 {
+			continue
+		}
+		valid := true
+		for _, ch := range sum {
+			if !strings.ContainsRune("0123456789abcdef", ch) {
+				valid = false
+				break
+			}
+		}
+		if !valid {
+			continue
+		}
+		name := strings.TrimPrefix(fields[1], "*")
+		result[name] = sum
+	}
+	return result
+}
+
 func writeDownloadTable(body *strings.Builder, result Result) {
 	if result.ArtifactCount == 0 {
 		body.WriteString("> 本次未产出可下载的附件。\n\n")
 		return
 	}
-	if result.ArtifactLayout == "triplet" {
-		body.WriteString("| 组件 | 平台 | 架构 | 文件 | 大小 | 说明 |\n| --- | --- | --- | --- | --- | --- |\n")
-	} else {
-		body.WriteString("| 平台 | 架构 | 文件 | 大小 | 说明 |\n| --- | --- | --- | --- | --- |\n")
+	var iconHeaders, iconSeparators string
+	for _, name := range result.DownloadIcons {
+		iconHeaders += " " + downloadIconRegistry[name].Header + " |"
+		iconSeparators += " --- |"
 	}
+	var header, separator string
+	if result.ArtifactLayout == "triplet" {
+		header = "| 组件 | 平台 | 架构 | 文件 | 大小 |" + iconHeaders + " 说明 |"
+		separator = "| --- | --- | --- | --- | --- |" + iconSeparators + " --- |"
+	} else {
+		header = "| 平台 | 架构 | 文件 | 大小 |" + iconHeaders + " 说明 |"
+		separator = "| --- | --- | --- | --- |" + iconSeparators + " --- |"
+	}
+	body.WriteString(header)
+	body.WriteString("\n")
+	body.WriteString(separator)
+	body.WriteString("\n")
 	for _, item := range result.Artifacts {
+		var row string
 		if result.ArtifactLayout == "triplet" {
-			fmt.Fprintf(body, "| %s | %s | %s | [%s](%s/%s) | %s | %s |\n", item.Component, cell(item.Platform), cell(item.Arch), item.Name, result.DownloadBase, item.Name, formatSize(item.Size), describeArtifact(item))
+			row = fmt.Sprintf("| %s | %s | %s | [%s](%s/%s) | %s |", item.Component, cell(item.Platform), cell(item.Arch), item.Name, result.DownloadBase, item.Name, formatSize(item.Size))
 		} else {
-			fmt.Fprintf(body, "| %s | %s | [%s](%s/%s) | %s | %s |\n", cell(item.Platform), cell(item.Arch), item.Name, result.DownloadBase, item.Name, formatSize(item.Size), describeArtifact(item))
+			row = fmt.Sprintf("| %s | %s | [%s](%s/%s) | %s |", cell(item.Platform), cell(item.Arch), item.Name, result.DownloadBase, item.Name, formatSize(item.Size))
 		}
+		for _, name := range result.DownloadIcons {
+			row += " " + downloadIconRegistry[name].Render(item, result.Checksums) + " |"
+		}
+		row += " " + describeArtifact(item) + " |"
+		body.WriteString(row)
+		body.WriteString("\n")
 	}
 	body.WriteString("\n")
 }

@@ -133,6 +133,7 @@ GitHub Actions 会将 `with` 参数转换为 `INPUT_*` 环境变量。布尔值�
 | `artifact_layout`         | string  | `single`                                 | 产物表格布局：`single`（单组件）/ `triplet`（多组件，文件名第一段作为组件名）                                                                |
 | `artifact_exclude`        | string  | `SHA256SUMS,BUILD_TIME,GIT_COMMIT`       | 不进下载表格的完整文件名，多个用英文逗号分隔；只做精确匹配，未配置或配置为空时使用默认值                                                     |
 | `artifact_exclude_prefix` | string  | `updater-`                               | 不进下载表格的文件名前缀，多个用英文逗号分隔；文件名以任一项开头即排除，未配置或配置为空时使用默认值                                         |
+| `download_icons`          | string  | `""`                                     | 下载表格启用的图标列，多个用英文逗号分隔；目前仅支持 `virustotal`，未配置或配置为空时不显示图标列                                            |
 | `changelog_limit`         | integer | `50`                                     | 每个提交分组最多展示的条数，`0` 表示不展示具体条目                                                                                           |
 | `first_release`           | string  | 内置「首次发布」文案                     | 首次发布（没有更早的基准 Tag）时的正文文案；支持多行文本，留空使用内置文案                                                                   |
 | `fetch_tags`              | boolean | `true`                                   | 是否尽力执行 `git fetch --tags --quiet --force`                                                                                              |
@@ -148,7 +149,7 @@ GitHub Actions 会将 `with` 参数转换为 `INPUT_*` 环境变量。布尔值�
 
 - 顶层键为全局配置，对所有模式生效；`changelog` / `release` / `issue` / `discussions` 为模式细分配置，只在对应模式下生效。
 - 优先级：`with` 参数 > 配置文件的 mode 细分 > 配置文件全局 > 内置默认值。
-- 可配置项与参数表一致：`out_file`、`repo_url`、`download_base`、`stable_url`、`commit_url`、`commit`、`build_time`、`artifact_dir`、`artifact_layout`、`artifact_exclude`、`artifact_exclude_prefix`、`changelog_limit`、`first_release`、`fetch_tags`、`fetch_history`；`mode`、`version`、`workspace`、`config_file` 只能通过 `with` 传入。
+- 可配置项与参数表一致：`out_file`、`repo_url`、`download_base`、`stable_url`、`commit_url`、`commit`、`build_time`、`artifact_dir`、`artifact_layout`、`artifact_exclude`、`artifact_exclude_prefix`、`download_icons`、`changelog_limit`、`first_release`、`fetch_tags`、`fetch_history`；`mode`、`version`、`workspace`、`config_file` 只能通过 `with` 传入。
 - 未知键会解析失败；完整示例见仓库根目录 `release-changelog.example.yml`，另有 `release-changelog.changelog.example.yml`、`release-changelog.release.example.yml` 和 `release-changelog.issue.example.yml`。
 - 配置文件不是必需的：两个默认扩展名都不存在、文件为空或只有注释时都按未配置处理，回落到内置默认值。
 
@@ -270,6 +271,14 @@ App-linux-amd64.snap
 - 多组件项目使用 `artifact_layout: triplet`，文件名第一段作为组件名。
 
 如果产物目录存在 `SHA256SUMS`，Release 正文会按实际存在的平台追加校验命令（Linux、macOS、Windows；fnOS 使用 Linux 的 `sha256sum`）。没有可识别产物时，`release` 模式会失败。
+
+下载表格的图标列通过 `download_icons` 按需开启（默认关闭，表格保持原样），多个图标用英文逗号分隔，未知图标名会校验报错：
+
+```yaml
+download_icons: virustotal
+```
+
+当前支持 `virustotal`：开启后在下载表格的「说明」列前追加 `VirusTotal` 列，从 `artifact_dir/SHA256SUMS` 中按文件名查找该制品的 SHA-256，渲染指向 `https://www.virustotal.com/gui/file/<SHA-256>` 的 VirusTotal 图标；`SHA256SUMS` 不存在或其中没有该制品的有效 64 位哈希时该单元格留空。Action 不调用 VirusTotal API、不上传文件，需发布流水线在生成正文前完成上传。后续新增图标只需扩展 `download_icons` 支持项和对应渲染器，无需新增参数。
 
 可通过 `DESC_*` 环境变量覆盖制品说明，例如 `DESC_LINUX_DEB`、`DESC_LINUX_TARGZ`、`DESC_LINUX_XBPS`、`DESC_WINDOWS_EXE`、`DESC_WINDOWS_MSIX`、`DESC_WINDOWS_ZIP`、`DESC_MACOS_ZIP`、`DESC_MACOS_DMG`、`DESC_FNOS_FPK`。模板支持 `{APP}` 和 `{EXT}` 占位符。没有专门文案的平台/扩展名组合使用 `DESC_FALLBACK`，默认是 `{APP} 安装包（{EXT}）`，不会显示为空白。
 

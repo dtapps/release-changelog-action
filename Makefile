@@ -91,7 +91,7 @@ format-shell:
 	@bash scripts/format.sh shell
 
 .PHONY: format ## 格式化/修复项目
-format: fetch-scripts format-go format-yaml format-json format-json5 format-sql format-markdown format-docker format-shell
+format: format-go format-yaml format-json format-json5 format-sql format-markdown format-docker format-shell
 
 #####################
 ## 检查 / 测试 相关
@@ -252,7 +252,7 @@ goreleaser-release: ## 发布构建全平台归档（可传 VERSION=<tag>）
 .PHONY: fetch-scripts
 fetch-scripts:
 	@echo "[Scripts] 同步 CI 模板脚本..."
-	sh scripts/ci/fetch-scripts.sh --with skill
+	sh scripts/ci/fetch-scripts.sh --with skill,virustotal
 
 # 只更新 fetch-scripts.sh 自身（按 CI 平台自动选源）
 .PHONY: update-fetch-scripts

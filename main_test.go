@@ -48,7 +48,7 @@ func clearInputEnv(t *testing.T) {
 		"INPUT_REPO_URL", "INPUT_DOWNLOAD_BASE", "INPUT_STABLE_URL",
 		"INPUT_COMMIT_URL", "INPUT_COMMIT", "INPUT_BUILD_TIME", "INPUT_ARTIFACT_DIR",
 		"INPUT_ARTIFACT_LAYOUT", "INPUT_ARTIFACT_EXCLUDE", "INPUT_ARTIFACT_EXCLUDE_PREFIX",
-		"INPUT_CHANGELOG_LIMIT", "INPUT_FETCH_TAGS", "INPUT_FETCH_HISTORY",
+		"INPUT_DOWNLOAD_ICONS", "INPUT_CHANGELOG_LIMIT", "INPUT_FETCH_TAGS", "INPUT_FETCH_HISTORY",
 		"INPUT_CONFIG_FILE", "INPUT_FIRST_RELEASE",
 		"GITHUB_WORKSPACE", "GITHUB_SERVER_URL", "GITHUB_REPOSITORY", "GITHUB_SHA", "GITHUB_OUTPUT",
 	} {
@@ -79,6 +79,7 @@ func TestPrintSettings(t *testing.T) {
 		artifactLayout:        "single",
 		artifactExclude:       []string{"App-linux-amd64.tar.gz"},
 		artifactExcludePrefix: []string{"App-debug"},
+		downloadIcons:         []string{"virustotal"},
 		changelogLimit:        50,
 		fetchTags:             true,
 		fetchHistory:          true,
@@ -95,6 +96,7 @@ func TestPrintSettings(t *testing.T) {
 		"changelog_limit=50",
 		"artifact_exclude=App-linux-amd64.tar.gz",
 		"artifact_exclude_prefix=App-debug",
+		"download_icons=virustotal",
 		"fetch_tags=true",
 		"fetch_history=true",
 	} {
@@ -122,7 +124,7 @@ func TestPrintSettingsEscapesMultilineFirstRelease(t *testing.T) {
 	if !strings.Contains(output.String(), `first_release="第一行\n第二行"（首次发布正文）`) {
 		t.Errorf("printSettings() should escape newlines: %q", output.String())
 	}
-	if strings.Count(output.String(), "\n") != strings.Count("输入参数:\nmode=\nversion=\nconfig_file=\nworkspace=\nout_file=\nrepo_url=\ndownload_base=\nstable_url=\ncommit_url=\ncommit=\nbuild_time=\nartifact_dir=\nartifact_layout=\nartifact_exclude=\nartifact_exclude_prefix=\nchangelog_limit=\nfetch_tags=\nfetch_history=\nfirst_release=\n", "\n") {
+	if strings.Count(output.String(), "\n") != strings.Count("输入参数:\nmode=\nversion=\nconfig_file=\nworkspace=\nout_file=\nrepo_url=\ndownload_base=\nstable_url=\ncommit_url=\ncommit=\nbuild_time=\nartifact_dir=\nartifact_layout=\nartifact_exclude=\nartifact_exclude_prefix=\ndownload_icons=\nchangelog_limit=\nfetch_tags=\nfetch_history=\nfirst_release=\n", "\n") {
 		t.Errorf("printSettings() should print exactly one line per setting: %q", output.String())
 	}
 }
@@ -508,5 +510,24 @@ func TestWriteOutputsRequiresGitHubOutput(t *testing.T) {
 	clearInputEnv(t)
 	if err := writeOutputs(map[string]string{"tag": "v1.2.3"}); err == nil {
 		t.Fatal("writeOutputs() should require GITHUB_OUTPUT")
+	}
+}
+
+func TestReadSettingsDownloadIcons(t *testing.T) {
+	clearInputEnv(t)
+	t.Setenv("INPUT_MODE", "release")
+	t.Setenv("INPUT_VERSION", "v1.2.3")
+	t.Setenv("INPUT_REPO_URL", "https://github.com/o/r")
+	t.Setenv("INPUT_DOWNLOAD_ICONS", "virustotal, virustotal")
+	cfg, _, err := readSettings()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(cfg.downloadIcons) != 1 || cfg.downloadIcons[0] != "virustotal" {
+		t.Fatalf("downloadIcons = %v", cfg.downloadIcons)
+	}
+	t.Setenv("INPUT_DOWNLOAD_ICONS", "unknown")
+	if _, _, err := readSettings(); err == nil || !strings.Contains(err.Error(), "download_icons") {
+		t.Fatalf("expected download_icons validation error, got %v", err)
 	}
 }

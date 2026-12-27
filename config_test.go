@@ -48,6 +48,35 @@ func TestReadSettingsConfigFilePriority(t *testing.T) {
 	}
 }
 
+func TestReadSettingsDownloadIconsConfigFile(t *testing.T) {
+	clearInputEnv(t)
+	workspace := t.TempDir()
+	t.Setenv("INPUT_WORKSPACE", workspace)
+	t.Setenv("INPUT_MODE", "release")
+	t.Setenv("INPUT_VERSION", "v1.2.3")
+	t.Setenv("INPUT_REPO_URL", "https://github.com/o/r")
+	configDir := filepath.Join(workspace, ".github")
+	if err := os.MkdirAll(configDir, 0o750); err != nil {
+		t.Fatal(err)
+	}
+	content := "download_icons: virustotal\nrelease:\n  download_icons: \"\"\n"
+	if err := os.WriteFile(filepath.Join(configDir, "release-changelog.yml"), []byte(content), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cfg, _, err := readSettings()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(cfg.downloadIcons) != 0 {
+		t.Fatalf("release 细分关闭图标应覆盖全局配置: %v", cfg.downloadIcons)
+	}
+	t.Setenv("INPUT_DOWNLOAD_ICONS", "virustotal")
+	cfg, _, err = readSettings()
+	if err != nil || len(cfg.downloadIcons) != 1 || cfg.downloadIcons[0] != "virustotal" {
+		t.Fatalf("with 参数应优先: %v, %v", cfg.downloadIcons, err)
+	}
+}
+
 func TestReadSettingsConfigFileMissing(t *testing.T) {
 	clearInputEnv(t)
 	t.Setenv("INPUT_MODE", "changelog")
