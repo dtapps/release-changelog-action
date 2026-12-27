@@ -31,6 +31,7 @@ type fileConfig struct {
 	ArtifactLayout        *string `yaml:"artifact_layout"`
 	ArtifactExclude       *string `yaml:"artifact_exclude"`
 	ArtifactExcludePrefix *string `yaml:"artifact_exclude_prefix"`
+	DownloadIcons         *string `yaml:"download_icons"`
 	ChangelogLimit        *int    `yaml:"changelog_limit"`
 	FetchTags             *bool   `yaml:"fetch_tags"`
 	FetchHistory          *bool   `yaml:"fetch_history"`
@@ -160,6 +161,9 @@ func applyFileConfig(cfg *settings, fc *fileConfig) {
 	}
 	if fc.ArtifactExcludePrefix != nil {
 		cfg.artifactExcludePrefix = splitList(*fc.ArtifactExcludePrefix)
+	}
+	if fc.DownloadIcons != nil {
+		cfg.downloadIcons = splitList(*fc.DownloadIcons)
 	}
 	if fc.ChangelogLimit != nil {
 		cfg.changelogLimit = *fc.ChangelogLimit

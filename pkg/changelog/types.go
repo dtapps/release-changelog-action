@@ -19,6 +19,8 @@ type Options struct {
 	ArtifactExclude []string
 	// ArtifactExcludePrefix 不进下载表格的文件名前缀列表。
 	ArtifactExcludePrefix []string
+	// DownloadIcons 下载表格启用的图标列，如 virustotal。
+	DownloadIcons []string
 	// ChangelogLimit 每个分组最多列出的提交条数。
 	ChangelogLimit int
 	// FirstRelease 首次发布（无更早基准 Tag）时的自定义正文。
@@ -46,4 +48,6 @@ type Result struct {
 	ArtifactCount  int
 	CommitCount    int
 	HasChecksums   bool
+	DownloadIcons  []string
+	Checksums      map[string]string
 }

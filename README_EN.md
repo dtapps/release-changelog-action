@@ -133,6 +133,7 @@ GitHub Actions converts `with` parameters into `INPUT_*` environment variables. 
 | `artifact_layout`         | string  | `single`                                    | Artifact table layout: `single` (single component) / `triplet` (multiple components; the first segment of the filename is used as the component name)                                                  |
 | `artifact_exclude`        | string  | `SHA256SUMS,BUILD_TIME,GIT_COMMIT`          | Exact file names to omit from the download table; separate multiple values with commas. Used when unset or empty                                                                                       |
 | `artifact_exclude_prefix` | string  | `updater-`                                  | File name prefixes to omit from the download table; a file is excluded when its name starts with any value. Used when unset or empty                                                                   |
+| `download_icons`          | string  | `""`                                        | Icon columns enabled in the download table; separate multiple values with commas. Currently only `virustotal` is supported; unset or empty renders no icon column                                      |
 | `changelog_limit`         | integer | `50`                                        | Maximum number of entries shown per commit group; `0` hides individual entries                                                                                                                         |
 | `first_release`           | string  | Built-in "First release" text               | Body text for the first release (when no earlier baseline tag exists); supports multiline text; leave empty to use the built-in text                                                                   |
 | `fetch_tags`              | boolean | `true`                                      | Whether to best-effort run `git fetch --tags --quiet --force`                                                                                                                                          |
@@ -148,7 +149,7 @@ In addition to `with` parameters, the Action supports a YAML config file (only `
 
 - Top-level keys are global configuration and apply to all modes; `changelog` / `release` / `issue` / `discussions` are mode-specific sections that apply only in the corresponding mode.
 - Priority: `with` parameters > mode-specific config > global config > built-in defaults.
-- Configurable keys match the input table: `out_file`, `repo_url`, `download_base`, `stable_url`, `commit_url`, `commit`, `build_time`, `artifact_dir`, `artifact_layout`, `artifact_exclude`, `artifact_exclude_prefix`, `changelog_limit`, `first_release`, `fetch_tags`, `fetch_history`; `mode`, `version`, `workspace`, and `config_file` can only be passed via `with`.
+- Configurable keys match the input table: `out_file`, `repo_url`, `download_base`, `stable_url`, `commit_url`, `commit`, `build_time`, `artifact_dir`, `artifact_layout`, `artifact_exclude`, `artifact_exclude_prefix`, `download_icons`, `changelog_limit`, `first_release`, `fetch_tags`, `fetch_history`; `mode`, `version`, `workspace`, and `config_file` can only be passed via `with`.
 - Unknown keys cause parsing to fail; see the complete example in `release-changelog.example.yml` at the repository root, plus `release-changelog.changelog.example.yml`, `release-changelog.release.example.yml`, and `release-changelog.issue.example.yml`.
 - The config file is optional: when neither default extension exists, or the file is empty or comment-only, it is treated as "no config" and built-in defaults apply.
 
@@ -270,6 +271,14 @@ Detection rules:
 - For multi-component projects, use `artifact_layout: triplet`; the first segment of the filename is used as the component name.
 
 If `SHA256SUMS` exists in the artifact directory, verification commands are appended to the Release body for the platforms actually present (Linux, macOS, Windows; fnOS uses Linux's `sha256sum`). If no recognizable artifacts are found, `release` mode fails.
+
+Icon columns in the download table are opt-in via `download_icons` (disabled by default, leaving the table unchanged); separate multiple icon names with commas, and unknown names fail validation:
+
+```yaml
+download_icons: virustotal
+```
+
+Currently `virustotal` is supported: it adds a `VirusTotal` column before the description column in the download table, looks up each artifact's SHA-256 by file name in `artifact_dir/SHA256SUMS`, and renders a VirusTotal icon linking to `https://www.virustotal.com/gui/file/<SHA-256>`. If `SHA256SUMS` is missing or has no valid 64-character hash for an artifact, that cell stays empty. The Action does not call the VirusTotal API or upload files; the release pipeline must upload artifacts before generating the body. Future icons can be added by extending the `download_icons` whitelist and its renderer without adding new parameters.
 
 Artifact descriptions can be overridden with `DESC_*` environment variables, such as `DESC_LINUX_DEB`, `DESC_LINUX_TARGZ`, `DESC_LINUX_XBPS`, `DESC_WINDOWS_EXE`, `DESC_WINDOWS_MSIX`, `DESC_WINDOWS_ZIP`, `DESC_MACOS_ZIP`, `DESC_MACOS_DMG`, and `DESC_FNOS_FPK`. Templates support the `{APP}` and `{EXT}` placeholders. Platform/extension combinations without dedicated text use `DESC_FALLBACK`, which defaults to `{APP} 安装包（{EXT}）` instead of an empty cell.
 

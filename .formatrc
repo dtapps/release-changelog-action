@@ -74,7 +74,5 @@ SHELL_EXCLUDES=()
 # Dockerfile：文件名匹配、dockerfmt 参数、扫描目录、排除
 DOCKER_GLOB="Dockerfile*"
 DOCKERFMT_ARGS=(-w)
-DOCKER_DIRS=(
-  "Dockerfile"
-)
+DOCKER_DIRS=()
 DOCKER_EXCLUDES=()

@@ -77,6 +77,10 @@ inputs:
     description: '不进下载表格的文件名前缀，多个用英文逗号分隔；文件名以任一项开头即排除，未配置或配置为空时使用默认值 updater-'
     required: false
     default: ''
+  download_icons:
+    description: '下载表格启用的图标列，多个用英文逗号分隔；目前仅支持 virustotal，未配置或配置为空时不显示图标列'
+    required: false
+    default: ''
   changelog_limit:
     description: '每个提交分组最多展示的条数；0 表示不展示具体条目'
     required: false
@@ -159,6 +163,7 @@ runs:
         INPUT_ARTIFACT_LAYOUT: ${{ inputs.artifact_layout }}
         INPUT_ARTIFACT_EXCLUDE: ${{ inputs.artifact_exclude }}
         INPUT_ARTIFACT_EXCLUDE_PREFIX: ${{ inputs.artifact_exclude_prefix }}
+        INPUT_DOWNLOAD_ICONS: ${{ inputs.download_icons }}
         INPUT_CHANGELOG_LIMIT: ${{ inputs.changelog_limit }}
         INPUT_FIRST_RELEASE: ${{ inputs.first_release }}
         INPUT_FETCH_TAGS: ${{ inputs.fetch_tags }}

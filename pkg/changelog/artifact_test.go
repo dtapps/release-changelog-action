@@ -426,3 +426,80 @@ func TestBuildIssueAndRender(t *testing.T) {
 		t.Fatalf("issue 模式不应包含下载或校验部分:\n%s", body)
 	}
 }
+
+func TestValidateDownloadIcons(t *testing.T) {
+	icons, err := ValidateDownloadIcons([]string{"virustotal", "virustotal"})
+	if err != nil || len(icons) != 1 || icons[0] != "virustotal" {
+		t.Fatalf("ValidateDownloadIcons() = %v, %v", icons, err)
+	}
+	if _, err := ValidateDownloadIcons([]string{"unknown"}); err == nil || !strings.Contains(err.Error(), "virustotal") {
+		t.Fatalf("expected unknown icon error listing allowed values, got %v", err)
+	}
+}
+
+func TestBuildReleaseDownloadIcons(t *testing.T) {
+	dir := t.TempDir()
+	writeArtifact(t, dir, "App-linux-amd64.tar.gz", "x")
+	writeArtifact(t, dir, "App-windows-amd64.exe.zip", "x")
+	hash := strings.Repeat("a", 64)
+	writeArtifact(t, dir, "SHA256SUMS", hash+"  App-linux-amd64.tar.gz\nbad  App-windows-amd64.exe.zip\n")
+	repo := &fakeRepository{tags: []string{"v1.0.0"}, commits: []Commit{{SHA: strings.Repeat("a", 40), Short: "aaaaaaa", Subject: "feat: 新功能", Author: "dtapps"}}}
+	current, _ := ParseVersion("v1.1.0")
+	opts := Options{
+		ArtifactDir: dir, DownloadBase: "https://github.com/dtapps/app/releases/download/v1.1.0",
+		ArtifactLayout: "single", ChangelogLimit: 50, DownloadIcons: []string{"virustotal"},
+	}
+	result, err := BuildRelease(repo, current, opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, err := RenderRelease(result)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(body, "| 平台 | 架构 | 文件 | 大小 | VirusTotal | 说明 |") {
+		t.Fatalf("missing VirusTotal column:\n%s", body)
+	}
+	wantIcon := "[![VirusTotal](https://badges.cssnr.com/vt/id/sha256:" + hash + "?style=flat-square&icon=virustotal&label=)](https://www.virustotal.com/gui/file/" + hash + ")"
+	if !strings.Contains(body, wantIcon+" | Linux 通用包（tar.gz，解压即用） |") {
+		t.Fatalf("missing VirusTotal icon for hashed artifact:\n%s", body)
+	}
+	if !strings.Contains(body, "|  | Windows 可执行程序包（zip，解压运行 .exe） |") {
+		t.Fatalf("artifact without valid hash should have an empty cell:\n%s", body)
+	}
+	// 未开启时表格保持原样
+	opts.DownloadIcons = nil
+	result, err = BuildRelease(repo, current, opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, err = RenderRelease(result)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(body, "VirusTotal") || strings.Contains(body, "virustotal.com") {
+		t.Fatalf("download_icons 未开启时不应渲染图标:\n%s", body)
+	}
+}
+
+func TestBuildReleaseDownloadIconsWithoutChecksums(t *testing.T) {
+	dir := t.TempDir()
+	writeArtifact(t, dir, "App-linux-amd64.tar.gz", "x")
+	current, _ := ParseVersion("v1.1.0")
+	result, err := BuildRelease(&fakeRepository{}, current, Options{
+		ArtifactDir: dir, ArtifactLayout: "single", ChangelogLimit: 50, DownloadIcons: []string{"virustotal"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, err := RenderRelease(result)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(body, "| 平台 | 架构 | 文件 | 大小 | VirusTotal | 说明 |") || !strings.Contains(body, "|  | Linux 通用包（tar.gz，解压即用） |") {
+		t.Fatalf("no SHA256SUMS should still render an empty icon column:\n%s", body)
+	}
+	if strings.Contains(body, "virustotal.com/gui/file/") {
+		t.Fatalf("no SHA256SUMS should not produce icon links:\n%s", body)
+	}
+}
