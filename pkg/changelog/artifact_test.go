@@ -447,7 +447,7 @@ func TestBuildReleaseDownloadStats(t *testing.T) {
 	if !strings.Contains(body, "| 平台 | 架构 | 文件 | 大小 | 下载 | 说明 |") {
 		t.Fatalf("missing downloads column:\n%s", body)
 	}
-	wantAsset := "![下载量](https://img.shields.io/github/downloads/dtapps/app/v1.1.0/App-linux-amd64.tar.gz?style=flat-square&label=)"
+	wantAsset := "![下载量](https://img.shields.io/github/downloads/dtapps/app/v1.1.0/App-linux-amd64.tar.gz?style=flat-square&label=&displayAssetName=false)"
 	if !strings.Contains(body, wantAsset+" | Linux 通用包（tar.gz，解压即用） |") {
 		t.Fatalf("missing per-asset download badge:\n%s", body)
 	}
