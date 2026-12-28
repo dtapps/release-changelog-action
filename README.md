@@ -280,7 +280,7 @@ download_icons: downloads,virustotal
 
 当前支持两个图标，可单独或同时开启，列顺序与配置顺序一致：
 
-- `downloads`：在下载表格中为每个制品渲染 shields.io 的实时下载量徽章，徽章地址为 `https://img.shields.io/github/downloads/<owner>/<repo>/<tag>/<文件名>`；同时在「发布信息」表追加一行「下载量」，展示当前版本全部附件的合计下载量（`.../<tag>/total`）。统计由 shields.io 在页面打开时实时请求 GitHub Releases 数据，正文生成早于附件上传也不影响结果；Action 自身不调用 GitHub API、不需要 token。
+- `downloads`：在下载表格中为每个制品渲染 shields.io 的实时下载量徽章，徽章地址为 `https://img.shields.io/github/downloads/<owner>/<repo>/<tag>/<文件名>?displayAssetName=false`（该参数去掉徽章上的文件名后缀，只显示下载数量）；同时在「发布信息」表追加一行「下载量」，展示当前版本全部附件的合计下载量（`.../<tag>/total`）。统计由 shields.io 在页面打开时实时请求 GitHub Releases 数据，正文生成早于附件上传也不影响结果；Action 自身不调用 GitHub API、不需要 token。
 - `virustotal`：在下载表格的「说明」列前追加「安全扫描」列（数据来自 VirusTotal），从 `artifact_dir/SHA256SUMS` 中按文件名查找该制品的 SHA-256，渲染指向 `https://www.virustotal.com/gui/file/<SHA-256>` 的 VirusTotal 图标；`SHA256SUMS` 不存在或其中没有该制品的有效 64 位哈希时该单元格留空。Action 不调用 VirusTotal API、不上传文件，需发布流水线在生成正文前完成上传。
 
 `downloads` 需要能解析出 GitHub 仓库：优先使用 `GITHUB_REPOSITORY`，其次从 `repo_url` 或 `download_base` 中提取 `github.com` 地址的 `owner/repo`。无法解析时（例如在 CNB 等非 GitHub 环境运行，或 `download_base` 指向自定义分发地址）下载统计单元格留空、「发布信息」表不输出下载量行，其余内容照常生成。后续新增图标只需扩展 `download_icons` 支持项和对应渲染器，无需新增参数。

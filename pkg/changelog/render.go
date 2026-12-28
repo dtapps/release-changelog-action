@@ -179,17 +179,20 @@ var downloadIconRegistry = map[string]downloadIcon{
 
 // downloadBadge 生成 shields.io 的实时下载量徽章；asset 为空时统计当前版本的全部附件。
 // 页面打开时才请求 shields.io，正文生成顺序不影响统计结果。
+// 单文件徽章默认会带上文件名后缀，用 displayAssetName=false 只显示数量，与「发布信息」的下载量保持一致。
 func downloadBadge(repository, tag, asset string) string {
 	if repository == "" {
 		return ""
 	}
 	path := repository + "/" + url.PathEscape(tag)
+	query := "?style=flat-square&label="
 	if asset == "" {
 		path += "/total"
 	} else {
 		path += "/" + url.PathEscape(asset)
+		query += "&displayAssetName=false"
 	}
-	return "![下载量](https://img.shields.io/github/downloads/" + path + "?style=flat-square&label=)"
+	return "![下载量](https://img.shields.io/github/downloads/" + path + query + ")"
 }
 
 // hasDownloadIcon 判断是否启用了下载统计列。

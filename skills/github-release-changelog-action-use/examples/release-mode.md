@@ -120,7 +120,7 @@ jobs:
 
 ## 场景七：开启下载统计
 
-通过 `download_icons: downloads` 在下载表格追加「下载」列，并在「发布信息」表追加当前版本合计下载量。徽章由 shields.io 在页面打开时实时统计 GitHub Releases 附件下载量，因此不需要在发布后重新生成正文，也不影响「先生成正文、后上传附件」的顺序。
+通过 `download_icons: downloads` 在下载表格追加「下载」列，并在「发布信息」表追加当前版本合计下载量。徽章由 shields.io 在页面打开时实时统计 GitHub Releases 附件下载量，因此不需要在发布后重新生成正文，也不影响「先生成正文、后上传附件」的顺序；单文件徽章带 `displayAssetName=false`，只显示数量、不带文件名后缀。
 
 ```yaml
 - name: 生成 Release 正文
@@ -138,7 +138,7 @@ jobs:
 ```markdown
 | 平台 | 架构 | 文件 | 大小 | 下载 | 安全扫描 | 说明 |
 | --- | --- | --- | --- | --- | --- | --- |
-| Linux | x86_64 | [App-1.1.0-linux-amd64.tar.gz](下载地址) | 16M | ![下载量](https://img.shields.io/github/downloads/o/r/v1.1.0/App-1.1.0-linux-amd64.tar.gz?style=flat-square&label=) | [![VirusTotal](...)](https://www.virustotal.com/gui/file/<SHA-256>) | Linux 通用包（tar.gz，解压即用） |
+| Linux | x86_64 | [App-1.1.0-linux-amd64.tar.gz](下载地址) | 16M | ![下载量](https://img.shields.io/github/downloads/o/r/v1.1.0/App-1.1.0-linux-amd64.tar.gz?style=flat-square&label=&displayAssetName=false) | [![VirusTotal](...)](https://www.virustotal.com/gui/file/<SHA-256>) | Linux 通用包（tar.gz，解压即用） |
 ```
 
 `issue` / `discussions` 模式的发布信息表在开启 `downloads` 时同样输出合计下载量行；在 CNB 等解析不出 GitHub 仓库的环境中，下载统计单元格留空且不输出下载量行，其余正文正常生成。

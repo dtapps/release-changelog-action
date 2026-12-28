@@ -24,7 +24,7 @@
 
 | 平台 | 架构 | 文件 | 大小 | 下载 | 安全扫描 | 说明 |
 | --- | --- | --- | --- | --- | --- | --- |
-| Linux | x86_64 | [App-linux-amd64.tar.gz](下载地址) | 2K | ![下载量](https://img.shields.io/github/downloads/o/r/v1.1.0/App-linux-amd64.tar.gz?style=flat-square&label=) | [![VirusTotal](https://badges.cssnr.com/vt/id/sha256:<SHA-256>?style=flat-square&icon=virustotal&label=)](https://www.virustotal.com/gui/file/<SHA-256>) | Linux 通用包（tar.gz，解压即用） |
+| Linux | x86_64 | [App-linux-amd64.tar.gz](下载地址) | 2K | ![下载量](https://img.shields.io/github/downloads/o/r/v1.1.0/App-linux-amd64.tar.gz?style=flat-square&label=&displayAssetName=false) | [![VirusTotal](https://badges.cssnr.com/vt/id/sha256:<SHA-256>?style=flat-square&icon=virustotal&label=)](https://www.virustotal.com/gui/file/<SHA-256>) | Linux 通用包（tar.gz，解压即用） |
 
 ## 校验                              ← 仅存在 SHA256SUMS 时有此节
 
@@ -51,7 +51,7 @@
 
 - `triplet` 布局的下载表格为「组件 / 平台 / 架构 / 文件 / 大小 / 说明」六列；无制品时「## 下载」下显示「> 本次未产出可下载的附件。」。
 - `download_icons` 默认为空，不显示图标列，多个图标用英文逗号分隔、列顺序与配置顺序一致、未知值报错。
-- `downloads`：为下载表格的每个制品渲染 shields.io 实时下载量徽章（`https://img.shields.io/github/downloads/<owner>/<repo>/<tag>/<文件名>`），并在「发布信息」表追加「下载量」行展示当前版本合计下载量（`.../<tag>/total`）。统计在页面打开时实时请求，正文生成早于附件上传也不影响，不调用 GitHub API、不需要 token；仓库标识优先取 `GITHUB_REPOSITORY`，其次从 `repo_url` / `download_base` 的 `github.com` 地址提取，解析不出时单元格留空且不输出下载量行。
+- `downloads`：为下载表格的每个制品渲染 shields.io 实时下载量徽章（`https://img.shields.io/github/downloads/<owner>/<repo>/<tag>/<文件名>?displayAssetName=false`，只显示数量，不带文件名后缀），并在「发布信息」表追加「下载量」行展示当前版本合计下载量（`.../<tag>/total`）。统计在页面打开时实时请求，正文生成早于附件上传也不影响，不调用 GitHub API、不需要 token；仓库标识优先取 `GITHUB_REPOSITORY`，其次从 `repo_url` / `download_base` 的 `github.com` 地址提取，解析不出时单元格留空且不输出下载量行。
 - `virustotal`：在「说明」列前追加 `安全扫描` 列（数据来自 VirusTotal），按文件名从 `artifact_dir/SHA256SUMS` 读取 SHA-256 并链接到 `https://www.virustotal.com/gui/file/<SHA-256>`，无有效哈希时单元格留空；Action 不上传产物到 VirusTotal。
 - `artifact_exclude` 按完整文件名精确排除，`artifact_exclude_prefix` 按文件名前缀排除，多个值用英文逗号分隔；规则只影响下载表格，不删除文件，全部排除时 `release` 模式报错。
 - 默认排除 `SHA256SUMS`、`BUILD_TIME`、`GIT_COMMIT` 和以 `updater-` 开头的文件；未配置或配置为空时使用默认值，显式配置整体替换默认值。
