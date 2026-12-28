@@ -166,7 +166,7 @@ var downloadIconRegistry = map[string]downloadIcon{
 		},
 	},
 	"virustotal": {
-		Header: "VirusTotal",
+		Header: "安全扫描",
 		Render: func(item Artifact, result Result) string {
 			sum := result.Checksums[item.Name]
 			if sum == "" {

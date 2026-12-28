@@ -521,7 +521,7 @@ func TestBuildReleaseDownloadIcons(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(body, "| 平台 | 架构 | 文件 | 大小 | VirusTotal | 说明 |") {
+	if !strings.Contains(body, "| 平台 | 架构 | 文件 | 大小 | 安全扫描 | 说明 |") {
 		t.Fatalf("missing VirusTotal column:\n%s", body)
 	}
 	wantIcon := "[![VirusTotal](https://badges.cssnr.com/vt/id/sha256:" + hash + "?style=flat-square&icon=virustotal&label=)](https://www.virustotal.com/gui/file/" + hash + ")"
@@ -560,7 +560,7 @@ func TestBuildReleaseDownloadIconsWithoutChecksums(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(body, "| 平台 | 架构 | 文件 | 大小 | VirusTotal | 说明 |") || !strings.Contains(body, "|  | Linux 通用包（tar.gz，解压即用） |") {
+	if !strings.Contains(body, "| 平台 | 架构 | 文件 | 大小 | 安全扫描 | 说明 |") || !strings.Contains(body, "|  | Linux 通用包（tar.gz，解压即用） |") {
 		t.Fatalf("no SHA256SUMS should still render an empty icon column:\n%s", body)
 	}
 	if strings.Contains(body, "virustotal.com/gui/file/") {

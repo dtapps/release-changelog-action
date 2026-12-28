@@ -95,7 +95,7 @@ jobs:
 
 ## 场景六：开启 VirusTotal 图标列
 
-流水线先上传产物到 VirusTotal，再通过 `download_icons: virustotal` 在下载表格的「说明」列前显示 `VirusTotal` 列。图标链接由 `dist/SHA256SUMS` 中对应文件的 SHA-256 生成，无需传哈希参数。
+流水线先上传产物到 VirusTotal，再通过 `download_icons: virustotal` 在下载表格的「说明」列前显示 `安全扫描` 列。图标链接由 `dist/SHA256SUMS` 中对应文件的 SHA-256 生成，无需传哈希参数。
 
 ```yaml
 - name: 生成 Release 正文
@@ -111,7 +111,7 @@ jobs:
 `dist/SHA256SUMS` 含 `<64位SHA-256> App-linux-amd64.tar.gz` 时，下载表格为：
 
 ```markdown
-| 平台 | 架构 | 文件 | 大小 | VirusTotal | 说明 |
+| 平台 | 架构 | 文件 | 大小 | 安全扫描 | 说明 |
 | --- | --- | --- | --- | --- | --- |
 | Linux | x86_64 | [App-1.1.0-linux-amd64.tar.gz](下载地址) | 16M | [![VirusTotal](https://badges.cssnr.com/vt/id/sha256:<SHA-256>?style=flat-square&icon=virustotal&label=)](https://www.virustotal.com/gui/file/<SHA-256>) | Linux 通用包（tar.gz，解压即用） |
 ```
@@ -136,7 +136,7 @@ jobs:
 仓库标识来自 `GITHUB_REPOSITORY`，也可由 `repo_url` / `download_base` 中的 `github.com` 地址推导。表头与单元格示例：
 
 ```markdown
-| 平台 | 架构 | 文件 | 大小 | 下载 | VirusTotal | 说明 |
+| 平台 | 架构 | 文件 | 大小 | 下载 | 安全扫描 | 说明 |
 | --- | --- | --- | --- | --- | --- | --- |
 | Linux | x86_64 | [App-1.1.0-linux-amd64.tar.gz](下载地址) | 16M | ![下载量](https://img.shields.io/github/downloads/o/r/v1.1.0/App-1.1.0-linux-amd64.tar.gz?style=flat-square&label=) | [![VirusTotal](...)](https://www.virustotal.com/gui/file/<SHA-256>) | Linux 通用包（tar.gz，解压即用） |
 ```
