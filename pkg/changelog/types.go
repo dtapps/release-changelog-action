@@ -19,8 +19,10 @@ type Options struct {
 	ArtifactExclude []string
 	// ArtifactExcludePrefix 不进下载表格的文件名前缀列表。
 	ArtifactExcludePrefix []string
-	// DownloadIcons 下载表格启用的图标列，如 virustotal。
+	// DownloadIcons 下载表格启用的图标列，如 downloads、virustotal。
 	DownloadIcons []string
+	// GitHubRepository GitHub 仓库（owner/repo），用于渲染下载统计徽章；为空时不渲染统计。
+	GitHubRepository string
 	// ChangelogLimit 每个分组最多列出的提交条数。
 	ChangelogLimit int
 	// FirstRelease 首次发布（无更早基准 Tag）时的自定义正文。
@@ -49,5 +51,7 @@ type Result struct {
 	CommitCount    int
 	HasChecksums   bool
 	DownloadIcons  []string
-	Checksums      map[string]string
+	// GitHubRepository GitHub 仓库（owner/repo），无法解析时为空，下载统计单元格留空。
+	GitHubRepository string
+	Checksums        map[string]string
 }

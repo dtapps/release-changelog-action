@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net/url"
 	"os"
+	"slices"
 	"strings"
 	"time"
 )
@@ -14,6 +15,7 @@ func BuildRelease(repo Repository, version Version, options Options) (Result, er
 		Version: version,
 		RepoURL: options.RepoURL, CommitURL: options.CommitURL, DownloadBase: options.DownloadBase,
 		StableURL: options.StableURL, ArtifactDir: options.ArtifactDir, ArtifactLayout: options.ArtifactLayout,
+		GitHubRepository: options.GitHubRepository,
 	}
 	var err error
 	result.Changelog, result.PreviousTag, result.CommitCount, err = buildChangelog(repo, version, options.RepoURL, options.CommitURL, options.ChangelogLimit, options.FirstRelease)
@@ -49,12 +51,19 @@ func BuildIssue(repo Repository, version Version, options Options) (Result, erro
 	result := Result{
 		Version: version,
 		RepoURL: options.RepoURL, CommitURL: options.CommitURL, StableURL: options.StableURL,
+		GitHubRepository: options.GitHubRepository,
 	}
 	var err error
 	result.Changelog, result.PreviousTag, result.CommitCount, err = buildChangelog(repo, version, options.RepoURL, options.CommitURL, options.ChangelogLimit, options.FirstRelease)
 	if err != nil {
 		return result, err
 	}
+	// issue / discussions 的发布信息表同样会渲染下载统计，这里一并校验图标配置。
+	icons, err := ValidateDownloadIcons(options.DownloadIcons)
+	if err != nil {
+		return result, err
+	}
+	result.DownloadIcons = icons
 	if err := fillCommitAndBuildTime(&result, repo, options); err != nil {
 		return result, err
 	}
@@ -133,20 +142,33 @@ func writeReleaseInfoTable(body *strings.Builder, result Result) {
 	if result.Commit != "" && result.CommitURL != "" {
 		fmt.Fprintf(body, "| 提交 | [%s](%s/%s) |\n", result.Commit[:7], result.CommitURL, result.Commit)
 	}
-	fmt.Fprintf(body, "| 构建时间 | %s |\n\n", result.BuildTime)
+	fmt.Fprintf(body, "| 构建时间 | %s |\n", result.BuildTime)
+	// 启用下载统计且能解析出 GitHub 仓库时，展示当前版本全部附件的下载量。
+	if hasDownloadIcon(result.DownloadIcons) {
+		if badge := downloadBadge(result.GitHubRepository, version.Tag, ""); badge != "" {
+			fmt.Fprintf(body, "| 下载量 | %s |\n", badge)
+		}
+	}
+	body.WriteString("\n")
 }
 
 // downloadIcon 描述下载表格中的一个可选图标列；新增图标只需在此注册表登记。
 type downloadIcon struct {
 	Header string
-	Render func(item Artifact, checksums map[string]string) string
+	Render func(item Artifact, result Result) string
 }
 
 var downloadIconRegistry = map[string]downloadIcon{
+	"downloads": {
+		Header: "下载",
+		Render: func(item Artifact, result Result) string {
+			return downloadBadge(result.GitHubRepository, result.Version.Tag, item.Name)
+		},
+	},
 	"virustotal": {
 		Header: "VirusTotal",
-		Render: func(item Artifact, checksums map[string]string) string {
-			sum := checksums[item.Name]
+		Render: func(item Artifact, result Result) string {
+			sum := result.Checksums[item.Name]
 			if sum == "" {
 				return ""
 			}
@@ -155,13 +177,33 @@ var downloadIconRegistry = map[string]downloadIcon{
 	},
 }
 
+// downloadBadge 生成 shields.io 的实时下载量徽章；asset 为空时统计当前版本的全部附件。
+// 页面打开时才请求 shields.io，正文生成顺序不影响统计结果。
+func downloadBadge(repository, tag, asset string) string {
+	if repository == "" {
+		return ""
+	}
+	path := repository + "/" + url.PathEscape(tag)
+	if asset == "" {
+		path += "/total"
+	} else {
+		path += "/" + url.PathEscape(asset)
+	}
+	return "![下载量](https://img.shields.io/github/downloads/" + path + "?style=flat-square&label=)"
+}
+
+// hasDownloadIcon 判断是否启用了下载统计列。
+func hasDownloadIcon(names []string) bool {
+	return slices.Contains(names, "downloads")
+}
+
 // ValidateDownloadIcons 校验 download_icons 中的图标名，并去重保序返回。
 func ValidateDownloadIcons(names []string) ([]string, error) {
 	seen := make(map[string]bool, len(names))
 	enabled := make([]string, 0, len(names))
 	for _, name := range names {
 		if _, ok := downloadIconRegistry[name]; !ok {
-			return nil, fmt.Errorf("download_icons 不支持图标 %q，可选值: virustotal", name)
+			return nil, fmt.Errorf("download_icons 不支持图标 %q，可选值: downloads, virustotal", name)
 		}
 		if !seen[name] {
 			seen[name] = true
@@ -234,7 +276,7 @@ func writeDownloadTable(body *strings.Builder, result Result) {
 			row = fmt.Sprintf("| %s | %s | [%s](%s/%s) | %s |", cell(item.Platform), cell(item.Arch), item.Name, result.DownloadBase, item.Name, formatSize(item.Size))
 		}
 		for _, name := range result.DownloadIcons {
-			row += " " + downloadIconRegistry[name].Render(item, result.Checksums) + " |"
+			row += " " + downloadIconRegistry[name].Render(item, result) + " |"
 		}
 		row += " " + describeArtifact(item) + " |"
 		body.WriteString(row)

@@ -531,3 +531,50 @@ func TestReadSettingsDownloadIcons(t *testing.T) {
 		t.Fatalf("expected download_icons validation error, got %v", err)
 	}
 }
+
+func TestReadSettingsGitHubRepository(t *testing.T) {
+	clearInputEnv(t)
+	t.Setenv("INPUT_MODE", "release")
+	t.Setenv("INPUT_VERSION", "v1.2.3")
+	t.Setenv("INPUT_REPO_URL", "https://github.com/o/r")
+	cfg, _, err := readSettings()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.githubRepository != "o/r" {
+		t.Fatalf("githubRepository = %q", cfg.githubRepository)
+	}
+	// 解析不出 GitHub 仓库时不报错，下载统计留空。
+	clearInputEnv(t)
+	t.Setenv("INPUT_MODE", "release")
+	t.Setenv("INPUT_VERSION", "v1.2.3")
+	t.Setenv("INPUT_REPO_URL", "https://gitlab.com/o/r")
+	t.Setenv("INPUT_DOWNLOAD_BASE", "https://example.com/download/v1.2.3")
+	t.Setenv("INPUT_COMMIT_URL", "https://example.com/commit")
+	cfg, _, err = readSettings()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.githubRepository != "" {
+		t.Fatalf("githubRepository = %q", cfg.githubRepository)
+	}
+}
+
+func TestParseGitHubRepository(t *testing.T) {
+	for _, tc := range []struct{ value, want string }{
+		{"dtapps/app", "dtapps/app"},
+		{"dtapps/app/", "dtapps/app"},
+		{"https://github.com/dtapps/app", "dtapps/app"},
+		{"https://github.com/dtapps/app.git", "dtapps/app"},
+		{"https://github.com/dtapps/app/releases/download/v1.0.0", "dtapps/app"},
+		{"https://gitlab.com/dtapps/app", ""},
+		{"", ""},
+	} {
+		if got := parseGitHubRepository(tc.value); got != tc.want {
+			t.Fatalf("parseGitHubRepository(%q) = %q, want %q", tc.value, got, tc.want)
+		}
+	}
+	if got := parseGitHubRepository("", "https://github.com/dtapps/app", "https://example.com/x"); got != "dtapps/app" {
+		t.Fatalf("parseGitHubRepository should fall back to later values, got %q", got)
+	}
+}

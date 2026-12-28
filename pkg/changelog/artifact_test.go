@@ -427,6 +427,70 @@ func TestBuildIssueAndRender(t *testing.T) {
 	}
 }
 
+func TestBuildReleaseDownloadStats(t *testing.T) {
+	dir := t.TempDir()
+	writeArtifact(t, dir, "App-linux-amd64.tar.gz", "x")
+	current, _ := ParseVersion("v1.1.0")
+	opts := Options{
+		ArtifactDir: dir, DownloadBase: "https://github.com/dtapps/app/releases/download/v1.1.0",
+		ArtifactLayout: "single", ChangelogLimit: 50, DownloadIcons: []string{"downloads"},
+		GitHubRepository: "dtapps/app",
+	}
+	result, err := BuildRelease(&fakeRepository{}, current, opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, err := RenderRelease(result)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(body, "| 平台 | 架构 | 文件 | 大小 | 下载 | 说明 |") {
+		t.Fatalf("missing downloads column:\n%s", body)
+	}
+	wantAsset := "![下载量](https://img.shields.io/github/downloads/dtapps/app/v1.1.0/App-linux-amd64.tar.gz?style=flat-square&label=)"
+	if !strings.Contains(body, wantAsset+" | Linux 通用包（tar.gz，解压即用） |") {
+		t.Fatalf("missing per-asset download badge:\n%s", body)
+	}
+	wantTotal := "| 下载量 | ![下载量](https://img.shields.io/github/downloads/dtapps/app/v1.1.0/total?style=flat-square&label=) |"
+	if !strings.Contains(body, wantTotal) {
+		t.Fatalf("missing total download badge:\n%s", body)
+	}
+	// 无法解析出 GitHub 仓库时留空，不影响正文生成。
+	opts.GitHubRepository = ""
+	result, err = BuildRelease(&fakeRepository{}, current, opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, err = RenderRelease(result)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(body, "| 平台 | 架构 | 文件 | 大小 | 下载 | 说明 |") || strings.Contains(body, "img.shields.io") || strings.Contains(body, "| 下载量 |") {
+		t.Fatalf("unknown repository should render an empty column:\n%s", body)
+	}
+}
+
+func TestBuildIssueDownloadStats(t *testing.T) {
+	repo := &fakeRepository{tags: []string{"v1.0.0"}, commits: []Commit{{SHA: strings.Repeat("a", 40), Short: "aaaaaaa", Subject: "feat: 新功能", Author: "dtapps"}}}
+	current, _ := ParseVersion("v1.1.0")
+	result, err := BuildIssue(repo, current, Options{
+		RepoURL: "https://github.com/dtapps/app", CommitURL: "https://github.com/dtapps/app/commit",
+		StableURL: "https://github.com/dtapps/app/releases", ChangelogLimit: 50, BuildTime: "2026-11-28T00:00:00Z",
+		DownloadIcons: []string{"downloads"}, GitHubRepository: "dtapps/app",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, err := RenderIssue(result)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantTotal := "| 下载量 | ![下载量](https://img.shields.io/github/downloads/dtapps/app/v1.1.0/total?style=flat-square&label=) |"
+	if !strings.Contains(body, wantTotal) {
+		t.Fatalf("issue 模式发布信息应包含下载量:\n%s", body)
+	}
+}
+
 func TestValidateDownloadIcons(t *testing.T) {
 	icons, err := ValidateDownloadIcons([]string{"virustotal", "virustotal"})
 	if err != nil || len(icons) != 1 || icons[0] != "virustotal" {

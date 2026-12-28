@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"io"
+	"net/url"
 	"os"
 	"path/filepath"
 	"sort"
@@ -42,6 +43,7 @@ type settings struct {
 	artifactExclude       []string
 	artifactExcludePrefix []string
 	downloadIcons         []string
+	githubRepository      string
 	changelogLimit        int
 	fetchTags             bool
 	fetchHistory          bool
@@ -131,6 +133,7 @@ func (cfg settings) options() changelog.Options {
 		ArtifactExclude:       cfg.artifactExclude,
 		ArtifactExcludePrefix: cfg.artifactExcludePrefix,
 		DownloadIcons:         cfg.downloadIcons,
+		GitHubRepository:      cfg.githubRepository,
 		ChangelogLimit:        cfg.changelogLimit,
 		FirstRelease:          cfg.firstRelease,
 		BuildTime:             cfg.buildTime,
@@ -316,6 +319,8 @@ func readSettings() (settings, changelog.Version, error) {
 		cfg.downloadBase = strings.TrimRight(cfg.downloadBase, "/")
 	}
 	cfg.commitURL = strings.TrimRight(cfg.commitURL, "/")
+	// 下载统计依赖 shields.io 的 GitHub Releases 徽章，需要 owner/repo 形式的仓库标识。
+	cfg.githubRepository = parseGitHubRepository(os.Getenv("GITHUB_REPOSITORY"), cfg.repoURL, cfg.downloadBase)
 	return cfg, version, nil
 }
 
@@ -406,6 +411,40 @@ func githubRepositoryURL() string {
 		return ""
 	}
 	return server + "/" + repository
+}
+
+// parseGitHubRepository 依次解析入参中的仓库标识，返回 owner/repo；无法解析时返回空串。
+// 支持 owner/repo 形式与 github.com 的仓库地址，其它站点（如 GitHub Enterprise）无公开统计接口，直接跳过。
+func parseGitHubRepository(values ...string) string {
+	for _, value := range values {
+		value = strings.TrimSpace(value)
+		if value == "" {
+			continue
+		}
+		if !strings.Contains(value, "://") {
+			if repository, ok := trimRepositoryPath(value); ok {
+				return repository
+			}
+			continue
+		}
+		parsed, err := url.Parse(value)
+		if err != nil || !strings.EqualFold(parsed.Host, "github.com") {
+			continue
+		}
+		if repository, ok := trimRepositoryPath(parsed.Path); ok {
+			return repository
+		}
+	}
+	return ""
+}
+
+// trimRepositoryPath 从 owner/repo/... 形式的路径中取出 owner/repo。
+func trimRepositoryPath(path string) (string, bool) {
+	parts := strings.Split(strings.Trim(path, "/"), "/")
+	if len(parts) < 2 || parts[0] == "" || parts[1] == "" {
+		return "", false
+	}
+	return parts[0] + "/" + strings.TrimSuffix(parts[1], ".git"), true
 }
 
 func getEnv(key, fallback string) string {
