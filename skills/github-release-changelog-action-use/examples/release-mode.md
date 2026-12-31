@@ -113,7 +113,7 @@ jobs:
 ```markdown
 | 平台 | 架构 | 文件 | 大小 | 安全扫描 | 说明 |
 | --- | --- | --- | --- | --- | --- |
-| Linux | x86_64 | [App-1.1.0-linux-amd64.tar.gz](下载地址) | 16M | [![VirusTotal](https://badges.cssnr.com/vt/id/sha256:<SHA-256>?style=flat-square&icon=virustotal&label=)](https://www.virustotal.com/gui/file/<SHA-256>) | Linux 通用包（tar.gz，解压即用） |
+| Linux | x86_64 | [App-1.1.0-linux-amd64.tar.gz](下载地址) | 16M | [![VirusTotal](https://img.shields.io/endpoint?url=https%3A%2F%2Fstats.dtapp.net%2Fvt%2F<SHA-256>.json&style=flat-square&logo=virustotal&label=)](https://www.virustotal.com/gui/file/<SHA-256>) | Linux 通用包（tar.gz，解压即用） |
 ```
 
 未开启 `download_icons` 或 `SHA256SUMS` 中缺少该制品的有效哈希时，不渲染图标；后续新增图标也通过 `download_icons` 逗号列表开启，不新增参数。

@@ -172,7 +172,7 @@ var downloadIconRegistry = map[string]downloadIcon{
 			if sum == "" {
 				return ""
 			}
-			return fmt.Sprintf("[![VirusTotal](https://badges.cssnr.com/vt/id/sha256:%s?style=flat-square&icon=virustotal&label=)](https://www.virustotal.com/gui/file/%s)", sum, sum)
+			return fmt.Sprintf("[![VirusTotal](https://img.shields.io/endpoint?url=https%%3A%%2F%%2Fstats.dtapp.net%%2Fvt%%2F%s.json&style=flat-square&logo=virustotal&label=)](https://www.virustotal.com/gui/file/%s)", sum, sum)
 		},
 	},
 }

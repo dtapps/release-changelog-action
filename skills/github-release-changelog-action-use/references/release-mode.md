@@ -24,7 +24,7 @@
 
 | 平台 | 架构 | 文件 | 大小 | 下载 | 安全扫描 | 说明 |
 | --- | --- | --- | --- | --- | --- | --- |
-| Linux | x86_64 | [App-linux-amd64.tar.gz](下载地址) | 2K | ![下载量](https://img.shields.io/github/downloads/o/r/v1.1.0/App-linux-amd64.tar.gz?style=flat-square&label=&displayAssetName=false) | [![VirusTotal](https://badges.cssnr.com/vt/id/sha256:<SHA-256>?style=flat-square&icon=virustotal&label=)](https://www.virustotal.com/gui/file/<SHA-256>) | Linux 通用包（tar.gz，解压即用） |
+| Linux | x86_64 | [App-linux-amd64.tar.gz](下载地址) | 2K | ![下载量](https://img.shields.io/github/downloads/o/r/v1.1.0/App-linux-amd64.tar.gz?style=flat-square&label=&displayAssetName=false) | [![VirusTotal](https://img.shields.io/endpoint?url=https%3A%2F%2Fstats.dtapp.net%2Fvt%2F<SHA-256>.json&style=flat-square&logo=virustotal&label=)](https://www.virustotal.com/gui/file/<SHA-256>) | Linux 通用包（tar.gz，解压即用） |
 
 ## 校验                              ← 仅存在 SHA256SUMS 时有此节
 

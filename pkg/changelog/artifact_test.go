@@ -524,7 +524,7 @@ func TestBuildReleaseDownloadIcons(t *testing.T) {
 	if !strings.Contains(body, "| 平台 | 架构 | 文件 | 大小 | 安全扫描 | 说明 |") {
 		t.Fatalf("missing VirusTotal column:\n%s", body)
 	}
-	wantIcon := "[![VirusTotal](https://badges.cssnr.com/vt/id/sha256:" + hash + "?style=flat-square&icon=virustotal&label=)](https://www.virustotal.com/gui/file/" + hash + ")"
+	wantIcon := "[![VirusTotal](https://img.shields.io/endpoint?url=https%3A%2F%2Fstats.dtapp.net%2Fvt%2F" + hash + ".json&style=flat-square&logo=virustotal&label=)](https://www.virustotal.com/gui/file/" + hash + ")"
 	if !strings.Contains(body, wantIcon+" | Linux 通用包（tar.gz，解压即用） |") {
 		t.Fatalf("missing VirusTotal icon for hashed artifact:\n%s", body)
 	}
